@@ -1,0 +1,155 @@
+"""Compset ponderado por hotel.
+
+Peso de cada concorrente:
+    w = peso_manual × (1,5 se principal) × f_categoria × f_distância × f_nota
+    f_categoria = 1 / (1 + 0,5·|Δ estrelas|)
+    f_distância = 1 / (1 + km/5)
+    f_nota      = 1 / (1 + |Δ nota|)
+Fatores sem dado (categoria, coordenadas ou nota ausentes) valem 1. Os pesos são
+renormalizados por data, só entre os concorrentes com tarifa válida.
+
+Atípico no compset: o preço de cada concorrente é dividido pelo seu próprio nível
+típico (mediana em ±28 dias), o que torna comparáveis hotéis de categorias
+diferentes. Se esse índice tiver z robusto (MAD) acima de 3,5 entre os
+concorrentes da data (mínimo de 4), o concorrente fica fora da média da data.
+"""
+
+from __future__ import annotations
+
+import math
+import statistics
+import uuid
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+from decimal import Decimal
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.market.normalization import ultima_visao
+from app.models import City, CompetitorProperty, CompsetMember, Hotel
+
+Z_LIMIAR = 3.5
+JANELA_NIVEL = 28
+
+
+def _km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+    r = 6371.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp, dl = p2 - p1, math.radians(lng2 - lng1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.asin(math.sqrt(a))
+
+
+def peso(hotel: Hotel, m: CompsetMember, c: CompetitorProperty) -> tuple[float, dict]:
+    f_cat = 1 / (1 + 0.5 * abs(c.categoria - hotel.categoria)) if c.categoria and hotel.categoria else 1.0
+    f_dist, km = 1.0, None
+    if None not in (c.lat, c.lng, hotel.lat, hotel.lng):
+        km = _km(hotel.lat, hotel.lng, c.lat, c.lng)
+        f_dist = 1 / (1 + km / 5)
+    f_nota = 1 / (1 + abs(c.nota - hotel.nota)) if c.nota and hotel.nota else 1.0
+    w = m.peso_manual * (1.5 if m.principal else 1.0) * f_cat * f_dist * f_nota
+    return w, {"manual": m.peso_manual, "principal": m.principal, "categoria": round(f_cat, 3),
+               "distancia": round(f_dist, 3), "km": round(km, 2) if km is not None else None, "nota": round(f_nota, 3)}
+
+
+@dataclass
+class LinhaConcorrente:
+    competitor_id: uuid.UUID
+    nome: str
+    peso_base: float
+    fatores: dict
+    preco_bruto: Decimal | None
+    preco_norm: Decimal | None
+    status: str  # ok | ausente | esgotado_confirmado | sem_dado
+    excluido: str | None
+    coleta_dia: date | None
+    peso_efetivo: float = 0.0
+
+
+@dataclass
+class CompsetDia:
+    stay_date: date
+    media_ponderada: Decimal | None
+    mediana: Decimal | None
+    n_validos: int
+    peso_indisponivel_pct: float  # % do peso do compset sem disponibilidade (compressão)
+    linhas: list[LinhaConcorrente] = field(default_factory=list)
+
+
+def calcular(s: Session, hotel: Hotel, inicio: date, fim: date, ate: date) -> dict[date, CompsetDia]:
+    membros = s.execute(
+        select(CompsetMember, CompetitorProperty)
+        .join(CompetitorProperty, CompetitorProperty.id == CompsetMember.competitor_id)
+        .where(CompsetMember.hotel_id == hotel.id, CompsetMember.ativo.is_(True))
+    ).all()
+    pesos = {c.id: (peso(hotel, m, c), c) for m, c in membros}
+    # janela ampliada: o nível típico não pode depender só do período pedido
+    # (no detalhe de um único dia, o próprio preço atípico viraria a referência)
+    snaps = ultima_visao(s, list(pesos), (inicio - timedelta(days=JANELA_NIVEL), fim + timedelta(days=JANELA_NIVEL)), ate)
+
+    # nível típico de cada concorrente (mediana na janela) para o índice relativo
+    nivel: dict[uuid.UUID, float] = {}
+    for cid in pesos:
+        vals = [float(sn.preco_norm) for (c2, _), sn in snaps.items()
+                if c2 == cid and sn.preco_norm is not None and not sn.excluded_reason]
+        if vals:
+            nivel[cid] = statistics.median(vals)
+
+    out: dict[date, CompsetDia] = {}
+    d = inicio
+    while d <= fim:
+        linhas: list[LinhaConcorrente] = []
+        for cid, ((w, fat), c) in pesos.items():
+            sn = snaps.get((cid, d))
+            if sn is None:
+                linhas.append(LinhaConcorrente(cid, c.nome, w, fat, None, None, "sem_dado", None, None))
+                continue
+            linhas.append(LinhaConcorrente(cid, c.nome, w, fat, sn.preco_bruto, sn.preco_norm,
+                                           sn.status_disponibilidade, sn.excluded_reason, sn.coleta_dia))
+        validos = [ln for ln in linhas if ln.status == "ok" and ln.preco_norm is not None and not ln.excluido]
+        # atípicos no corte transversal
+        idx = {ln.competitor_id: float(ln.preco_norm) / nivel[ln.competitor_id]
+               for ln in validos if nivel.get(ln.competitor_id)}
+        if len(idx) >= 4:
+            med = statistics.median(idx.values())
+            mad = statistics.median(abs(v - med) for v in idx.values()) or 1e-9
+            for ln in validos:
+                v = idx.get(ln.competitor_id)
+                if v is not None and abs(0.6745 * (v - med) / mad) > Z_LIMIAR:
+                    ln.excluido = "atipico_compset"
+            validos = [ln for ln in validos if not ln.excluido]
+        soma_w = sum(ln.peso_base for ln in validos)
+        for ln in validos:
+            ln.peso_efetivo = ln.peso_base / soma_w if soma_w else 0
+        media = (sum(Decimal(str(ln.peso_efetivo)) * ln.preco_norm for ln in validos).quantize(Decimal("0.01"))
+                 if validos else None)
+        mediana = Decimal(str(statistics.median([float(ln.preco_norm) for ln in validos]))).quantize(Decimal("0.01")) \
+            if validos else None
+        w_total = sum(ln.peso_base for ln in linhas if ln.status != "sem_dado") or 0
+        w_indisp = sum(ln.peso_base for ln in linhas if ln.status in ("ausente", "esgotado_confirmado"))
+        out[d] = CompsetDia(d, media, mediana, len(validos),
+                            round(100 * w_indisp / w_total, 1) if w_total else 0.0, linhas)
+        d += timedelta(days=1)
+    return out
+
+
+def preco_hotel_na_base(preco: Decimal, hotel: Hotel, city: City) -> Decimal:
+    """Leva a tarifa de referência do hotel para a base do mercado (com café, reembolsável)."""
+    p = preco
+    if not hotel.ref_inclui_cafe:
+        p += Decimal(city.cafe_valor)
+    if not hotel.ref_reembolsavel:
+        p = p / (Decimal("1") - Decimal(str(city.nao_reembolsavel_desconto_pct)) / 100)
+    return p.quantize(Decimal("0.01"))
+
+
+def posicao(preco_base: Decimal | None, media: Decimal | None, tolerancia_pct: float) -> tuple[str | None, float | None]:
+    if preco_base is None or media is None or media == 0:
+        return None, None
+    dif = float(preco_base / media - 1) * 100
+    if dif > tolerancia_pct:
+        return "mais_caro", round(dif, 1)
+    if dif < -tolerancia_pct:
+        return "mais_barato", round(dif, 1)
+    return "alinhado", round(dif, 1)
