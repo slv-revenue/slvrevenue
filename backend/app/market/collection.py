@@ -178,8 +178,12 @@ def planejar_rotina(s: Session, settings: Settings, provider: str, city_id: uuid
     n_principais = sum(1 for _, _, p, _ in pendentes if p)
     vaga_canal = max(0, int(orc.por_dia_rotina) - n_principais)
     canal_hoje: list[tuple[CompetitorProperty, date]] = []
+    # só para hotéis com canal escolhido: canal vazio (ex.: minha tarifa pela escada BAR) = sem busca por site
+    com_canal = set(s.scalars(select(Hotel.propriedade_mercado_id).where(
+        Hotel.city_id == city_id, Hotel.propriedade_mercado_id.is_not(None),
+        Hotel.canal_tarifa_publica.is_not(None), Hotel.canal_tarifa_publica != "")))
     for c, _, _ in comps:
-        if c.id in proprias:
+        if c.id in proprias and c.id in com_canal:
             canal_hoje += [(c, d) for d in datas_canal_proprio(s, settings, c.id, hoje)]
     if len(canal_hoje) > vaga_canal:
         plano.orcamento["datas_por_site_cortadas"] = len(canal_hoje) - vaga_canal

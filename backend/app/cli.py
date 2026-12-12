@@ -8,6 +8,7 @@
     python -m app.cli tarifa-publica --buscar "Urban Brasília"     # acha o hotel no Google Hotels (1 busca)
     python -m app.cli tarifa-publica --token TOKEN [--hotel-id UUID] [--cafe sim|nao] [--reembolsavel sim|nao]
                                               # coleta a tarifa pública do próprio hotel com o compset
+    python -m app.cli tarifa-escada ARQUIVO.json   # minha tarifa = BAR do plano de carga × fator do canal (sem busca)
 """
 
 from __future__ import annotations
@@ -180,6 +181,8 @@ def main() -> None:
     tp.add_argument("--token", default=None)
     tp.add_argument("--cafe", type=_sim_nao, default=None, help="a menor tarifa pública inclui café? sim|nao")
     tp.add_argument("--reembolsavel", type=_sim_nao, default=None, help="a menor tarifa pública é reembolsável? sim|nao")
+    te = sub.add_parser("tarifa-escada")
+    te.add_argument("arquivo")
     a = ap.parse_args()
     if a.cmd == "migrate":
         migrate()
@@ -199,6 +202,12 @@ def main() -> None:
         print(json.dumps(r, ensure_ascii=False, indent=2))
     elif a.cmd == "tarifa-publica":
         r = tarifa_publica(a.hotel_id, a.buscar, a.token, a.cafe, a.reembolsavel)
+        print(json.dumps(r, ensure_ascii=False, indent=2, default=str))
+    elif a.cmd == "tarifa-escada":
+        from app.market import escada
+
+        with session_scope(TenantContext.system()) as s:
+            r = escada.carregar_arquivo(s, a.arquivo)
         print(json.dumps(r, ensure_ascii=False, indent=2, default=str))
 
 

@@ -23,7 +23,7 @@ export interface CongressoDia {
 }
 
 export interface FontePreco {
-  tipo: "google_hotels" | "channel_manager" | "csv";
+  tipo: "google_hotels" | "channel_manager" | "csv" | "escada";
   rotulo: string;
   em: string | null; // quando foi coletado/lido
   coleta_dia: string | null;
@@ -179,11 +179,12 @@ export const SIGLA_FONTE: Record<FontePreco["tipo"], string> = {
   google_hotels: "G",
   channel_manager: "CM",
   csv: "CSV",
+  escada: "BAR",
 };
 
 /** "coletado em 12/12 às 06:10" (ou só a data, se não houver horário) */
 export function quandoFonte(f: FontePreco): string {
-  const verbo = f.tipo === "google_hotels" ? "coletado" : "lido";
+  const verbo = f.tipo === "google_hotels" ? "coletado" : f.tipo === "escada" ? "calculado" : "lido";
   if (f.em) {
     const d = new Date(f.em);
     const dia = d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" });
