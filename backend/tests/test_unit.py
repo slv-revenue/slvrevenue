@@ -51,6 +51,20 @@ def test_parse_calendar_formatos_tolerantes():
     assert p.parse_calendar({"search_parameters": {"check_in_date": "2026-03-10", "price": 1}}) == []
 
 
+def test_parse_calendar_formato_real_serpapi():
+    # formato real do Price Calendar (12/12/2026), valores fictícios
+    payload = {"search_parameters": {"engine": "google_hotels_price_calendar", "start_date": "2026-12-12"},
+               "prices": [{"date": "2026-12-12", "currency": "BRL", "display_price": "R$ 338",
+                           "extracted_display_price": 338},
+                          {"date": "2026-12-13", "currency": "BRL", "display_price": "R$ 1.009",
+                           "extracted_display_price": 1009},
+                          {"date": "2026-12-14", "currency": "BRL"}]}  # sem preço: ausente
+    out = SerpApiParser().parse_calendar(payload)
+    assert [(r.stay_date, r.preco) for r in out] == [(date(2026, 12, 12), Decimal("338.00")),
+                                                   (date(2026, 12, 13), Decimal("1009.00"))]
+    assert SerpApiParser.versao >= 2
+
+
 def test_parse_detail_flags_e_oficial():
     p = SerpApiParser()
     payload = {
@@ -75,6 +89,10 @@ def test_parse_search():
          "gps_coordinates": {"latitude": -15.7, "longitude": -47.8}},
         {"name": "Sem token"}]})
     assert len(out) == 1 and out[0].categoria == 4.0 and out[0].lat == -15.7
+    # nome único: o Google abre direto a página do hotel, sem properties[]
+    direto = p.parse_search({"name": "Go Inn Taguatinga", "property_token": "tok-go", "extracted_hotel_class": 3,
+                             "overall_rating": 4.1, "properties": []})
+    assert [(c.nome, c.property_token, c.categoria) for c in direto] == [("Go Inn Taguatinga", "tok-go", 3.0)]
 
 
 def _src(handler):

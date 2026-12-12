@@ -66,16 +66,35 @@ def _base_params(settings: Settings) -> dict[str, Any]:
     return {"gl": settings.gl, "hl": settings.hl, "currency": settings.currency}
 
 
-def concorrentes_ativos(s: Session, city_id: uuid.UUID) -> list[tuple[CompetitorProperty, float, bool]]:
-    """(concorrente, soma de pesos manuais nos compsets, é principal de alguém)."""
+# Tokens criados por `python -m app.cli demo`: não existem no Google e nunca vão para um provedor pago.
+TOKEN_DEMO = "demo-"
+PROVEDORES_SEM_CUSTO = ("simulated", "replay")
+
+
+def concorrentes_ativos(s: Session, city_id: uuid.UUID,
+                        provider: str | None = None) -> list[tuple[CompetitorProperty, float, bool]]:
+    """(concorrente, soma de pesos manuais nos compsets, é principal de alguém).
+
+    Com um provedor pago, os concorrentes do ambiente demo (token "demo-...") ficam de fora.
+    """
+    filtros = [CompetitorProperty.city_id == city_id, CompetitorProperty.ativo.is_(True),
+               CompsetMember.ativo.is_(True), CompetitorProperty.property_token.is_not(None)]
+    if provider is not None and provider not in PROVEDORES_SEM_CUSTO:
+        filtros.append(CompetitorProperty.property_token.not_like(f"{TOKEN_DEMO}%"))
     rows = s.execute(
         select(CompetitorProperty, func.sum(CompsetMember.peso_manual), func.bool_or(CompsetMember.principal))
         .join(CompsetMember, CompsetMember.competitor_id == CompetitorProperty.id)
-        .where(CompetitorProperty.city_id == city_id, CompetitorProperty.ativo.is_(True),
-               CompsetMember.ativo.is_(True), CompetitorProperty.property_token.is_not(None))
+        .where(*filtros)
         .group_by(CompetitorProperty.id)
     ).all()
     return [(c, float(w or 0), bool(p)) for c, w, p in rows]
+
+
+def params_calendario(settings: Settings, property_token: str, hoje: date) -> dict[str, Any]:
+    """Price Calendar: a SerpApi exige start_date e end_date (sem eles a busca falha sem custo)."""
+    return {**_base_params(settings), "property_token": property_token, "adults": settings.adults,
+            "start_date": hoje.isoformat(),
+            "end_date": (hoje + timedelta(days=settings.calendar_dias)).isoformat()}
 
 
 def _ultima_coleta_ok(s: Session, competitor_id: uuid.UUID, engine: str) -> date | None:
@@ -89,7 +108,7 @@ def _ultima_coleta_ok(s: Session, competitor_id: uuid.UUID, engine: str) -> date
 def planejar_rotina(s: Session, settings: Settings, provider: str, city_id: uuid.UUID, hoje: date) -> Plano:
     orc = budget.orcamento(s, provider, settings.search_budget_month, settings.search_budget_reserve_pct, hoje)
     plano = Plano(city_id, hoje, orcamento=orc.as_dict())
-    comps = concorrentes_ativos(s, city_id)
+    comps = concorrentes_ativos(s, city_id, provider)
     base = _base_params(settings)
 
     # --- 1. calendário: ordenado por importância
@@ -124,7 +143,7 @@ def planejar_rotina(s: Session, settings: Settings, provider: str, city_id: uuid
             plano.adiados.append({"competitor_id": str(c.id), "nome": c.nome, "motivo": "orcamento_esgotado"})
         else:
             plano.itens.append(PlanItem("calendar_daily", Engine.CALENDAR, c.id,
-                                        {**base, "property_token": c.property_token}, prioridade=peso))
+                                        params_calendario(settings, c.property_token, hoje), prioridade=peso))
             usados += 1
 
     # --- 2. calibração mensal: no máximo 1 concorrente por dia (2 buscas: uma terça e um
@@ -165,7 +184,7 @@ def planejar_confirmacoes(s: Session, settings: Settings, provider: str, city_id
     reserva = min(MAX_DETAIL_PER_DAY - ja_hoje, max(1, int(orc.por_dia_reserva)), orc.restante)
     if reserva <= 0:
         return plano
-    comps = {c.id: c for c, _, _ in concorrentes_ativos(s, city_id)}
+    comps = {c.id: c for c, _, _ in concorrentes_ativos(s, city_id, provider)}
     suspeitos = s.execute(
         select(RateSnapshot.competitor_id, RateSnapshot.stay_date)
         .where(RateSnapshot.status_disponibilidade == "ausente", RateSnapshot.coleta_dia == hoje,
