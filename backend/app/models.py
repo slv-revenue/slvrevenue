@@ -204,6 +204,33 @@ class MarketEvent(Base):
     __table_args__ = (UniqueConstraint("city_id", "fonte", "chave_externa"),)
 
 
+class AgendaLegislativa(Base):
+    """Agenda do Congresso (Câmara, Senado e sessões conjuntas), extraída dos dados abertos.
+
+    Tabela de mercado (sem tenant). `primeira_vez_visto` mede com quanta antecedência cada
+    item apareceu na agenda; serve para aprender quando uma semana "fica clara".
+    """
+
+    __tablename__ = "agenda_legislativa"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    casa: Mapped[str] = mapped_column(String(2))  # CD | SF | CN
+    codigo_externo: Mapped[str] = mapped_column(String(40))
+    data: Mapped[date] = mapped_column(Date, index=True)
+    hora: Mapped[str | None] = mapped_column(String(5), nullable=True)
+    # sessao_deliberativa | sessao_nao_deliberativa | reuniao_comissao | outro
+    categoria: Mapped[str] = mapped_column(String(30))
+    tipo_original: Mapped[str] = mapped_column(String(120))
+    situacao: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    cancelada: Mapped[bool] = mapped_column(Boolean, default=False)
+    presencial: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    orgao: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    titulo: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    raw_fetch_id: Mapped[int | None] = mapped_column(ForeignKey("raw_fetch.id"), nullable=True)
+    primeira_vez_visto: Mapped[date] = mapped_column(Date)
+    atualizado_em: Mapped[date] = mapped_column(Date)
+    __table_args__ = (UniqueConstraint("casa", "codigo_externo"),)
+
+
 class SearchUsage(Base):
     """Consumo de buscas por mês (medidor de custo)."""
 

@@ -5,6 +5,7 @@ os.environ.setdefault("RM_DATABASE_URL", "postgresql+psycopg://rm_app:rm_app@loc
 os.environ.setdefault("RM_DATABASE_ADMIN_URL", "postgresql+psycopg://postgres@localhost:5432/agente_rm_test")
 os.environ["RM_RATE_PROVIDER"] = "simulated"
 os.environ["RM_SEARCH_BUDGET_MONTH"] = "1000"
+os.environ["RM_CONGRESSO_ENABLED"] = "false"  # testes nunca acessam a internet
 
 import uuid  # noqa: E402
 from datetime import date  # noqa: E402

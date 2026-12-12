@@ -81,6 +81,35 @@ cd backend && python -m pytest -q
 
 Cabe no plano de 1.000 buscas. Se a projeção estourar, o planejador coleta os concorrentes não principais a cada 2, 3 ou 7 dias e mostra quem foi adiado. O consumo e a projeção ficam em `GET /usage/searches`.
 
+## Agenda do Congresso (Brasília)
+
+O agente coleta todo dia, de graça, a agenda da Câmara e do Senado pelos dados abertos
+(sessões de plenário e reuniões de comissão), de 7 dias atrás até 60 dias à frente. Guarda as
+respostas brutas em `raw_fetch` e o histórico em `agenda_legislativa`. Cada semana recebe um
+índice que aparece no calendário e no detalhe do dia:
+
+| Índice | Regra inicial (reuniões de comissão da Câmara na semana) |
+|---|---|
+| Congresso cheio | 45 ou mais |
+| normal | 20 a 44 |
+| fraco | 5 a 19, ou só o plenário funcionando (3+ sessões deliberativas) |
+| esvaziado | menos que isso |
+| recesso | 18 a 31/07 e 23/12 a 01/02 (Constituição, art. 57), dia a dia |
+| agenda parcial / sem agenda | semana ainda não publicada (a Câmara divulga com 1 a 2 semanas) |
+
+A régua foi calibrada com a agenda de 2025 e, sem ajuste, já marca como esvaziadas as semanas
+de Carnaval, Semana Santa e Tiradentes, e o recesso branco da eleição de 2026 (agosto a
+outubro). Os limites ficam em `app/market/congresso.py`; ajuste com o questionário e, depois,
+com a ocupação real. `primeira_vez_visto` registra com quanta antecedência cada item apareceu.
+
+```bash
+python -m app.cli congresso                      # atualiza (7 dias atrás até 60 à frente)
+python -m app.cli congresso --desde 2025-01-01   # baixa histórico
+```
+
+API: `GET /congresso/semanas?de=AAAA-MM-DD&ate=AAAA-MM-DD`. A agenda é nacional, mas o índice só
+aparece no calendário de hotéis do DF.
+
 ## Estrutura
 
 ```
@@ -88,6 +117,7 @@ backend/app/
   integrations/rates/    fonte de tarifas (SerpApi, simulada, replay) + parser versionado
   integrations/demand/   contratos de PMS/CM, CM sandbox e importação de CSV
   integrations/events/   feriados nacionais/DF, pontos facultativos e emendas
+  integrations/legislativo/  agenda da Câmara e do Senado (dados abertos) + parsers
   market/                planejamento/coleta com orçamento, normalização, compset, histórico, eventos
   demand/                sincronização de OTB e pickup
   knowledge/             questionário (fonte única) e respostas versionadas

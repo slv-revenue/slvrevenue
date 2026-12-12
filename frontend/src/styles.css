@@ -73,6 +73,11 @@ header .link { color: #cfd6e4; }
 .tag.alerta { background: #fff4d6; color: #8a5a00; }
 .tag.ev { background: #ece8fb; color: #4b3a99; }
 .tag.ev.feriado, .tag.ev.emenda, .tag.ev.ponto_facultativo, .tag.ev.recesso { background: #f1f1f1; color: #555; }
+/* Congresso: cheio puxa demanda; fraco/esvaziado/recesso derrubam */
+.tag.cn { background: #e6f0fa; color: #1d4f7a; }
+.tag.cn.forte { background: #dcefe3; color: #1f6b3d; }
+.tag.cn.fraca { background: #fff4d6; color: #8a5a00; }
+.tag.cn.esvaziada, .tag.cn.recesso { background: #f1f1f1; color: #555; }
 .vazio { min-height: 1px; }
 
 .painel { width: 420px; flex-shrink: 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px;

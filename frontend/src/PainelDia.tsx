@@ -55,6 +55,19 @@ export function PainelDia({ cli, hotelId, data, onFechar }: {
             </div>
           )}
 
+          {det.congresso && (
+            <div className="bloco">
+              <h3>Congresso</h3>
+              <p><span className={`tag cn ${det.congresso.semana}`}>{det.congresso.rotulo}</span>{" "}
+                <small>na semana</small></p>
+              <p className="nota">{det.congresso.explicacao}</p>
+              {(det.congresso.comissoes_dia > 0 || det.congresso.sessoes_deliberativas_dia > 0) && (
+                <p className="nota">Neste dia: {plural(det.congresso.comissoes_dia, "reunião", "reuniões")} de comissão e{" "}
+                  {plural(det.congresso.sessoes_deliberativas_dia, "sessão deliberativa", "sessões deliberativas")}.</p>
+              )}
+            </div>
+          )}
+
           <div className="bloco">
             <h3>Concorrentes</h3>
             <table>
@@ -92,6 +105,10 @@ export function PainelDia({ cli, hotelId, data, onFechar }: {
       )}
     </aside>
   );
+}
+
+function plural(n: number, um: string, varios: string) {
+  return `${n} ${n === 1 ? um : varios}`;
 }
 
 function Kpi({ rotulo, valor, extra, cls }: { rotulo: string; valor: ReactNode; extra?: string; cls?: string }) {

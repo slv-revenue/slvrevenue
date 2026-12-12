@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -14,7 +14,7 @@ from app.config import get_settings
 from app.demand.sync import sincronizar
 from app.integrations.rates.factory import build_rate_source
 from app.jobs.queue import enfileirar, handler
-from app.market import collection, events, normalization
+from app.market import collection, congresso, events, normalization
 from app.models import AuditLog, City, Hotel, RateObservation, RawFetch
 
 
@@ -39,6 +39,8 @@ def rotina_diaria(s: Session, args: dict[str, Any]) -> dict:
     if get_settings().serpapi_events_enabled and d.weekday() == 0:
         for cid in cidades:
             enfileirar(s, "eventos_cidade", {"city_id": str(cid), "data": d.isoformat()}, chave_unica=f"eventos:{cid}:{d}")
+    if get_settings().congresso_enabled and cidades:
+        enfileirar(s, "agenda_congresso", {"data": d.isoformat()}, chave_unica=f"congresso:{d}")
     return {"cidades": len(cidades), "hoteis": len(hoteis)}
 
 
@@ -87,6 +89,18 @@ def eventos_cidade(s: Session, args: dict[str, Any]) -> dict:
     city = s.get(City, uuid.UUID(args["city_id"]))
     n = events.coletar_serpapi(s, build_rate_source(settings), settings, city, _dia(args))
     return {"novos_eventos": n}
+
+
+@handler("agenda_congresso")
+def agenda_congresso(s: Session, args: dict[str, Any]) -> dict:
+    """Agenda do Congresso de alguns dias atrás até ~2 meses à frente (sem custo de busca)."""
+    settings = get_settings()
+    d = _dia(args)
+    r = congresso.coletar(s, d - timedelta(days=settings.congresso_dias_atras),
+                          d + timedelta(days=settings.congresso_dias_frente), d)
+    if r["respostas"] and r["falhas"] == r["respostas"]:
+        raise RuntimeError(f"agenda do Congresso indisponível: {r['falhas_detalhe'][:2]}")
+    return r
 
 
 @handler("reprocessar_bruto")

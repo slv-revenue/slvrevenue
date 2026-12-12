@@ -38,7 +38,14 @@ aplica dentro dos limites aprovados pelo dono, explica cada decisão e mede o re
 
 **Etapa 1 concluída:** multi-tenant com RLS, coleta com orçamento, normalização, compset
 ponderado, esgotado, CM sandbox, importação CSV, pickup, feriados do DF, questionário,
-fila de jobs com rotina diária e calendário comparativo. 29 testes passando.
+fila de jobs com rotina diária e calendário comparativo.
+
+**Agenda do Congresso (depois da etapa 1):** coleta diária gratuita dos dados abertos da
+Câmara e do Senado (`app/integrations/legislativo/`, `app/market/congresso.py`), histórico em
+`agenda_legislativa` e índice semanal (cheio/normal/fraco/esvaziado/recesso) no calendário.
+Limites calibrados com 2025; revisar com o questionário (`esp.cal.recesso` e afins). Testes
+usam respostas reais gravadas em `backend/tests/fixtures/legislativo/` e nunca acessam a
+internet (`RM_CONGRESSO_ENABLED=false` no `conftest.py`). 37 testes passando.
 
 **Pendências conhecidas:**
 1. **Parser do SerpApi Price Calendar não validado com resposta real.** A documentação não
@@ -75,6 +82,9 @@ existem no calendário. Detalhes em `docs/proposta.md` §1.6–1.7 e §3.
   `DistributionTarget`). Parser separado da requisição, para permitir reprocessar o bruto.
 - Datas "de hoje" usam `hoje_local()` (fuso `America/Sao_Paulo`), não `date.today()`.
 - Código, nomes e mensagens em português, como no restante do projeto.
+- Migrações novas: a `0001` cria tudo com `create_all`, então uma tabela nova precisa de migração
+  própria com `checkfirst=True` e `grant` para `rm_app` (ver `0002_agenda_legislativa.py`).
+  O `iniciar.bat` roda `migrate` a cada abertura.
 
 ## Repositório
 

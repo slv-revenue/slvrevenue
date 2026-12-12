@@ -23,6 +23,9 @@ export function Calendario({ mes, hoje, selecionado, onSelecionar }: Props) {
   );
 }
 
+// "normal", "parcial" e "sem agenda" ficam só no detalhe do dia, para não poluir o calendário.
+const CONGRESSO_NA_CELULA = new Set(["forte", "fraca", "esvaziada", "recesso"]);
+
 function Celula({ d, passado, hoje, selecionado, onClick }: {
   d: Dia; passado: boolean; hoje: boolean; selecionado: boolean; onClick: () => void;
 }) {
@@ -46,6 +49,9 @@ function Celula({ d, passado, hoje, selecionado, onClick }: {
         )}
         {compressao && <span className="tag alerta">{Math.round(d.compset_indisponivel_pct)}% esgotado</span>}
         {d.eventos.map((e) => <span key={e.nome} className={`tag ev ${e.categoria}`} title={e.nome}>{e.nome}</span>)}
+        {d.congresso && d.dia_semana < 5 && CONGRESSO_NA_CELULA.has(d.congresso.semana) && (
+          <span className={`tag cn ${d.congresso.semana}`} title={d.congresso.explicacao}>{d.congresso.rotulo}</span>
+        )}
       </div>
     </button>
   );

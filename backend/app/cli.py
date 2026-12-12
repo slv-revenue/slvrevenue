@@ -3,6 +3,7 @@
     python -m app.cli migrate                 # aplica as migrações (usa RM_DATABASE_ADMIN_URL)
     python -m app.cli bootstrap EMAIL NOME    # cria o primeiro usuário de supervisão e mostra o token
     python -m app.cli demo [--dias 21]        # cria Brasília + hotel demo com dados simulados (sem custo)
+    python -m app.cli congresso [--desde 2024-01-01]  # agenda do Congresso (dados abertos, sem custo)
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ from app.db import TenantContext, session_scope
 from app.demand import sync
 from app.integrations.rates.simulated import SimulatedRateSource
 from app.jobs.routine import hoje_local, rodar_mercado
-from app.market import events
+from app.market import congresso, events
 from app.models import AppUser, City, CompetitorProperty, CompsetMember, Hotel, RatePlan, Role, RoomType, Tenant
 
 CONCORRENTES_DEMO = [
@@ -93,6 +94,21 @@ def demo(dias: int = 21, hoje: date | None = None) -> dict:
     return {"city_id": str(city_id), "hotel_id": str(hotel_id), "token_dono": token, "dias_de_coleta": dias + 1}
 
 
+def coletar_congresso(desde: date | None = None, hoje: date | None = None) -> dict:
+    """Agenda do Congresso de `desde` (padrão: 7 dias atrás) até ~2 meses à frente, mês a mês."""
+    hoje = hoje or hoje_local()
+    st = get_settings()
+    desde = desde or hoje - timedelta(days=st.congresso_dias_atras)
+    ate = hoje + timedelta(days=st.congresso_dias_frente)
+    total = {"respostas": 0, "itens": 0, "falhas": 0}
+    for ini, fim in congresso.meses(desde, ate):
+        with session_scope(TenantContext.system()) as s:  # um mês por transação
+            r = congresso.coletar(s, ini, fim, hoje, settings=st)
+        for k in total:
+            total[k] += r[k]
+    return {"de": desde.isoformat(), "ate": ate.isoformat(), **total}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -102,6 +118,8 @@ def main() -> None:
     b.add_argument("nome")
     d = sub.add_parser("demo")
     d.add_argument("--dias", type=int, default=21)
+    c = sub.add_parser("congresso")
+    c.add_argument("--desde", type=date.fromisoformat, default=None)
     a = ap.parse_args()
     if a.cmd == "migrate":
         migrate()
@@ -113,6 +131,8 @@ def main() -> None:
         print("ambiente demo criado:")
         for k, v in r.items():
             print(f"  {k}: {v}")
+    elif a.cmd == "congresso":
+        print(f"agenda do Congresso: {coletar_congresso(a.desde)}")
 
 
 if __name__ == "__main__":
