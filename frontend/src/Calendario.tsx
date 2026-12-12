@@ -1,4 +1,4 @@
-import { brl, Dia, Mes, pct } from "./api";
+import { brl, descreverFonte, Dia, Mes, pct, SIGLA_FONTE } from "./api";
 
 const SEMANA = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"];
 
@@ -38,7 +38,12 @@ function Celula({ d, passado, hoje, selecionado, onClick }: {
         <span className="num">{Number(d.data.slice(8))}</span>
         {d.ocupacao_pct !== null && <span className="ocup">{Math.round(d.ocupacao_pct)}%</span>}
       </div>
-      <div className="linha"><span>minha</span><b>{brl(d.minha_tarifa)}</b></div>
+      <div className="linha" title={d.minha_tarifa_fonte ? descreverFonte(d.minha_tarifa_fonte) : undefined}>
+        <span>minha{d.minha_tarifa_fonte && (
+          <small className={`fonte ${d.minha_tarifa_fonte.tipo}`}>{SIGLA_FONTE[d.minha_tarifa_fonte.tipo]}</small>
+        )}</span>
+        <b>{brl(d.minha_tarifa)}</b>
+      </div>
       <div className="linha"><span>compset</span><b>{brl(d.compset_media_ponderada)}</b></div>
       {d.diferenca_pct !== null && <div className="dif">{pct(d.diferenca_pct)}</div>}
       <div className="sinais">

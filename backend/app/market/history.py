@@ -16,8 +16,8 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.market.compset import peso
-from app.models import CompetitorProperty, CompsetMember, Hotel, RateSnapshot
+from app.market.compset import membros_ativos, peso
+from app.models import Hotel, RateSnapshot
 
 
 def curva_concorrente(s: Session, competitor_id: uuid.UUID, stay_date: date) -> list[dict]:
@@ -31,9 +31,7 @@ def curva_concorrente(s: Session, competitor_id: uuid.UUID, stay_date: date) -> 
 
 
 def _pesos_base(s: Session, hotel: Hotel) -> dict[uuid.UUID, tuple[float, str]]:
-    membros = s.execute(select(CompsetMember, CompetitorProperty)
-                        .join(CompetitorProperty, CompetitorProperty.id == CompsetMember.competitor_id)
-                        .where(CompsetMember.hotel_id == hotel.id, CompsetMember.ativo.is_(True))).all()
+    membros = membros_ativos(s, hotel)
     return {c.id: (peso(hotel, m, c)[0], c.nome) for m, c in membros}
 
 

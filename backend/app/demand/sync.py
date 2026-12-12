@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -45,11 +45,13 @@ def gravar_tarifas(s: Session, hotel: Hotel, source: DemandSource, inicio: date,
     for ln in source.current_rates(hotel, inicio, fim):
         if ln.room_type_codigo in rts and ln.rate_plan_codigo in rps:
             rows.append(dict(tenant_id=hotel.tenant_id, hotel_id=hotel.id, rate_plan_id=rps[ln.rate_plan_codigo],
-                             room_type_id=rts[ln.room_type_codigo], stay_date=ln.stay_date, preco=ln.preco))
+                             room_type_id=rts[ln.room_type_codigo], stay_date=ln.stay_date, preco=ln.preco,
+                             fonte=hotel.demand_source))
     if rows:
         stmt = insert(HotelRate).values(rows)
         s.execute(stmt.on_conflict_do_update(index_elements=["hotel_id", "rate_plan_id", "room_type_id", "stay_date"],
-                                             set_={"preco": stmt.excluded.preco}))
+                                             set_={"preco": stmt.excluded.preco, "fonte": stmt.excluded.fonte,
+                                                   "lido_em": func.now()}))
     return len(rows)
 
 

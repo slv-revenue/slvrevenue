@@ -9,7 +9,12 @@ Princípios:
    calibrar a normalização (1 vez por mês por concorrente, 2 datas).
 4. **Orçamento:** o planejador nunca passa do limite mensal. Se a projeção estourar,
    concorrentes de menor peso passam a ser coletados a cada 2 ou 3 dias.
-5. **Nunca repetir busca no mesmo dia:** se já há coleta OK hoje, não busca de novo.
+5. **O próprio hotel entra na mesma coleta:** quem tem `hotel.propriedade_mercado_id`
+   ganha 1 busca de calendário por dia (motivo `calendar_proprio`), com prioridade de
+   concorrente principal. Assim a tarifa pública do hotel sai do mesmo lugar e na mesma
+   base que a do compset. Não há confirmação de "esgotado" para ele (o hotel sabe a
+   própria disponibilidade).
+6. **Nunca repetir busca no mesmo dia:** se já há coleta OK hoje, não busca de novo.
    Falhas são retentadas pela fila; o bruto de toda resposta fica em raw_fetch.
 """
 
@@ -32,6 +37,7 @@ from app.models import (
     City,
     CompetitorProperty,
     CompsetMember,
+    Hotel,
     RateObservation,
     RateSnapshot,
     RawFetch,
@@ -78,6 +84,24 @@ def concorrentes_ativos(s: Session, city_id: uuid.UUID) -> list[tuple[Competitor
     return [(c, float(w or 0), bool(p)) for c, w, p in rows]
 
 
+def propriedades_proprias(s: Session, city_id: uuid.UUID) -> set[uuid.UUID]:
+    """Propriedades de mercado que são hotéis clientes (tarifa pública do próprio hotel)."""
+    return set(s.scalars(select(Hotel.propriedade_mercado_id).where(
+        Hotel.city_id == city_id, Hotel.propriedade_mercado_id.is_not(None))))
+
+
+def _com_proprias(s: Session, city_id: uuid.UUID,
+                  comps: list[tuple[CompetitorProperty, float, bool]]) -> list[tuple[CompetitorProperty, float, bool]]:
+    """Acrescenta à lista de coleta os hotéis clientes (como principais), sem duplicar."""
+    proprias = propriedades_proprias(s, city_id)
+    ja = {c.id for c, _, _ in comps}
+    extra = s.scalars(select(CompetitorProperty).where(
+        CompetitorProperty.id.in_(list(proprias - ja) or [uuid.uuid4()]), CompetitorProperty.ativo.is_(True),
+        CompetitorProperty.property_token.is_not(None))).all()
+    out = [(c, w, p or c.id in proprias) for c, w, p in comps]
+    return out + [(c, 0.0, True) for c in extra]
+
+
 def _ultima_coleta_ok(s: Session, competitor_id: uuid.UUID, engine: str) -> date | None:
     return s.scalar(
         select(func.max(RawFetch.coleta_dia)).where(
@@ -89,7 +113,8 @@ def _ultima_coleta_ok(s: Session, competitor_id: uuid.UUID, engine: str) -> date
 def planejar_rotina(s: Session, settings: Settings, provider: str, city_id: uuid.UUID, hoje: date) -> Plano:
     orc = budget.orcamento(s, provider, settings.search_budget_month, settings.search_budget_reserve_pct, hoje)
     plano = Plano(city_id, hoje, orcamento=orc.as_dict())
-    comps = concorrentes_ativos(s, city_id)
+    proprias = propriedades_proprias(s, city_id)
+    comps = _com_proprias(s, city_id, concorrentes_ativos(s, city_id))
     base = _base_params(settings)
 
     # --- 1. calendário: ordenado por importância
@@ -123,7 +148,8 @@ def planejar_rotina(s: Session, settings: Settings, provider: str, city_id: uuid
         elif usados >= orc.restante:
             plano.adiados.append({"competitor_id": str(c.id), "nome": c.nome, "motivo": "orcamento_esgotado"})
         else:
-            plano.itens.append(PlanItem("calendar_daily", Engine.CALENDAR, c.id,
+            motivo = "calendar_proprio" if c.id in proprias else "calendar_daily"
+            plano.itens.append(PlanItem(motivo, Engine.CALENDAR, c.id,
                                         {**base, "property_token": c.property_token}, prioridade=peso))
             usados += 1
 
@@ -165,7 +191,8 @@ def planejar_confirmacoes(s: Session, settings: Settings, provider: str, city_id
     reserva = min(MAX_DETAIL_PER_DAY - ja_hoje, max(1, int(orc.por_dia_reserva)), orc.restante)
     if reserva <= 0:
         return plano
-    comps = {c.id: c for c, _, _ in concorrentes_ativos(s, city_id)}
+    proprias = propriedades_proprias(s, city_id)
+    comps = {c.id: c for c, _, _ in concorrentes_ativos(s, city_id) if c.id not in proprias}
     suspeitos = s.execute(
         select(RateSnapshot.competitor_id, RateSnapshot.stay_date)
         .where(RateSnapshot.status_disponibilidade == "ausente", RateSnapshot.coleta_dia == hoje,
