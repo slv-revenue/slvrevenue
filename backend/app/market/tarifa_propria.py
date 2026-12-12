@@ -36,6 +36,7 @@ ROTULO_CM = {
     "sandbox": "Channel manager (sandbox)",
     "csv": "Importação CSV",
     "omnibees": "Omnibees",
+    "escada": "Escada BAR × fator do canal (plano de carga)",
 }
 
 
@@ -46,7 +47,9 @@ def rotulo_cm(fonte: str | None) -> str:
 
 
 def tipo_cm(fonte: str | None) -> str:
-    return "csv" if fonte == "csv" else "channel_manager"
+    if fonte in ("csv", "escada"):
+        return fonte
+    return "channel_manager"
 
 
 def tarifas_cm(s: Session, hotel: Hotel, inicio: date, fim: date) -> dict[date, dict]:

@@ -56,7 +56,14 @@ pública. O calendário devolve `minha_tarifa_fonte` e, no detalhe, `fontes_minh
 Pickup e ocupação continuam dependendo de reservas. Preço por site: `hotel.canal_tarifa_publica` (padrão
 Booking.com) usa a busca de detalhe do Google (motivo `canal_proprio`, `RM_CANAL_PROPRIO_DATAS_DIA`=7 datas/dia em
 rodízio nos próximos `RM_CANAL_PROPRIO_HORIZONTE`=14 dias, ~210 buscas/mês); sem preço do site na data, não há
-"minha tarifa" pública (status `sem_site`/`sem_coleta`); canal vazio = menor preço do Google. 58 testes passando.
+"minha tarifa" pública (status `sem_site`/`sem_coleta`); canal vazio = menor preço do Google.
+
+**Minha tarifa pela escada BAR (sem busca):** quando todas as tarifas do hotel são um fator fixo sobre a BAR do
+dia, `app/market/escada.py` calcula o preço do canal = (BAR do nível do plano de carga + adulto adicional) ×
+`fator_canal` e grava em `hotel_rate` com `fonte = "escada"` (prioridade sobre a pública, sigla "BAR" no
+calendário). Carga: `python -m app.cli tarifa-escada ARQUIVO.json` (idempotente; JSON **fora do repositório**,
+são dados comerciais). Com `desligar_busca_por_site` o canal do hotel fica vazio e a rotina não faz as buscas
+`canal_proprio`; a busca de calendário do próprio hotel continua. 61 testes passando.
 
 **Pendências conhecidas:**
 1. **SerpApi validado com respostas reais em 12/12/2026** (parser versão 2): o Price Calendar exige

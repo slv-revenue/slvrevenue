@@ -193,7 +193,7 @@ function MinhaTarifa({ det, onEscolher }: { det: DetalheDia; onEscolher: (canal:
       {f.publica_vs_cm_pct !== null && (
         <p className="nota">O que o hóspede vê no Google está{" "}
           {f.publica_vs_cm_pct === 0 ? "igual à" : `${pct(Math.abs(f.publica_vs_cm_pct), false)} ${f.publica_vs_cm_pct > 0 ? "acima da" : "abaixo da"}`}{" "}
-          tarifa do {f.channel_manager?.fonte.tipo === "csv" ? "CSV" : "channel manager"} (na base do mercado).</p>
+          tarifa {f.channel_manager?.fonte.tipo === "csv" ? "do CSV" : f.channel_manager?.fonte.tipo === "escada" ? "calculada pela escada BAR" : "do channel manager"} (na base do mercado).</p>
       )}
       <p className="nota">A comparação com o compset usa {det.minha_tarifa_fonte?.rotulo ?? "a tarifa do hotel"}.
         {escolhido ? ` A tarifa pública usa o preço de ${escolhido} no Google, buscado em poucas datas por dia.`

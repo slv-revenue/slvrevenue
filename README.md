@@ -102,13 +102,29 @@ Como o calendário usa cada fonte:
 - **Ocupação e pickup continuam dependendo das reservas** (CM ou CSV): a busca pública mostra preço, não vendas.
 - O próprio hotel nunca entra na média do próprio compset e não gera buscas de confirmação de "esgotado".
 
+### Minha tarifa pela escada BAR (sem busca)
+
+Quando todas as tarifas do hotel são um fator fixo sobre a BAR do dia (ex.: tarifa das OTAs = um fator × BAR),
+o preço que o hóspede vê no canal pode ser calculado, sem gastar busca:
+
+```bash
+python -m app.cli tarifa-escada ARQUIVO.json    # idempotente: rode de novo quando o plano de carga mudar
+```
+
+O JSON (guarde fora do repositório: são dados comerciais do hotel) traz a escada (`topo`, `base`, `niveis` ou
+os preços de cada nível), o plano de carga (períodos, dias da semana e nível; o item posterior prevalece),
+`fator_canal`, `adultos`, `adulto_adicional`, se a tarifa do canal inclui café e é reembolsável, e
+`desligar_busca_por_site`. O formato está no topo de `app/market/escada.py`. O preço vai para "minha tarifa"
+com a sigla **BAR** e tem prioridade sobre a tarifa pública; com `desligar_busca_por_site` a rotina deixa de
+fazer as buscas de preço por site do próprio hotel.
+
 ## Consumo de buscas (piloto: 5 hotéis, ~25 concorrentes)
 
 | Uso | Regra | Buscas/mês |
 |---|---|---|
 | Calendário | 1 por concorrente por dia (uma busca cobre o horizonte inteiro) | ~750 |
 | Tarifa pública do próprio hotel | 1 por hotel cliente por dia (se ligada) | ~30 por hotel |
-| Preço por site do próprio hotel (Booking) | 7 datas por dia em rodízio nos próximos 14 dias | ~210 por hotel |
+| Preço por site do próprio hotel (Booking) | 7 datas por dia em rodízio nos próximos 14 dias (zero com a escada BAR) | ~210 por hotel |
 | Calibração | 1 concorrente por dia, 2 datas (cada um é recalibrado ~1×/mês) | ~60 |
 | Confirmação de esgotado | só quando um concorrente some do calendário (até ~4/dia) | 30–120 |
 | Eventos (opcional) | 3 consultas semanais | ~13 |
