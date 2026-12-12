@@ -121,7 +121,7 @@ def test_calibracao_atualiza_caracteristicas(cenario):
         assert c0.fator_calibrado_em is not None and c0.menor_tarifa_reembolsavel is False
 
 
-def test_promocao_pontual_fica_fora(cenario):
+def test_promocao_pontual_entra_com_alerta(cenario):
     toks = _tokens(cenario)
     promo_dia = HOJE + timedelta(days=7)
     src = FakeSource(HOJE, {t: 400 for t in toks}, override={(toks[2], promo_dia): 250})
@@ -131,7 +131,10 @@ def test_promocao_pontual_fica_fora(cenario):
         assert sn.excluded_reason == "promo_pontual"
         h = s.get(Hotel, cenario["hotel_id"])
         dia = compset.calcular(s, h, promo_dia, promo_dia, HOJE)[promo_dia]
-    assert dia.media_ponderada == Decimal("400.00") and dia.n_validos == 4
+    # todos os preços retornados entram na média; a promoção só gera alerta
+    assert dia.n_validos == 5 and dia.alertas >= 1
+    assert {ln.nome: ln.alerta for ln in dia.linhas}["Concorrente 2"] == "promo_pontual"
+    assert dia.media_ponderada < Decimal("400.00")
 
 
 def test_esgotado_ausente_e_confirmado(cenario):
@@ -182,9 +185,10 @@ def test_atipico_no_compset(cenario):
         rodar_mercado(s, cenario["city_id"], HOJE, source=src)
         h = s.get(Hotel, cenario["hotel_id"])
         dia = compset.calcular(s, h, alvo, alvo, HOJE)[alvo]
-    exc = {ln.nome: ln.excluido for ln in dia.linhas}
-    assert exc["Concorrente 3"] == "atipico_compset"
-    assert sum(1 for v in exc.values() if v) == 1
+    alertas = {ln.nome: ln.alerta for ln in dia.linhas}
+    assert alertas["Concorrente 3"] == "atipico_compset"
+    assert sum(1 for v in alertas.values() if v) == 1 and dia.alertas == 1
+    assert dia.n_validos == 5  # o atípico continua na média
 
 
 def test_historico_e_comparacao_ano_anterior(cenario):
@@ -234,7 +238,8 @@ def test_rotina_paga_ignora_concorrentes_demo_e_manda_datas(cenario):
 
 
 def test_atipico_contra_o_proprio_nivel_com_poucos_concorrentes(cenario):
-    # data com só 2 concorrentes com preço, um deles a 5× o próprio nível (ex.: S4 a R$ 2.013)
+    # data com só 2 concorrentes com preço, um deles a 5× o próprio nível (ex.: S4 a R$ 2.013):
+    # entra na média, com alerta
     toks = _tokens(cenario)
     alvo = HOJE + timedelta(days=10)
     src = FakeSource(HOJE, {t: 400 for t in toks}, override={(toks[1], alvo): 2000},
@@ -244,9 +249,10 @@ def test_atipico_contra_o_proprio_nivel_com_poucos_concorrentes(cenario):
         normalization.normalizar_dia(s, cenario["city_id"], HOJE)
         h = s.get(Hotel, cenario["hotel_id"])
         dia = compset.calcular(s, h, alvo, alvo, HOJE)[alvo]
-    exc = {ln.nome: ln.excluido for ln in dia.linhas}
-    assert exc["Concorrente 1"] == "atipico_proprio_nivel"
-    assert dia.n_validos == 1 and dia.media_ponderada < Decimal("600")
+    alertas = {ln.nome: ln.alerta for ln in dia.linhas}
+    assert alertas["Concorrente 1"] == "atipico_proprio_nivel"
+    assert dia.n_validos == 2 and dia.alertas == 1
+    assert dia.media_ponderada > Decimal("1000")  # a média reflete o preço retornado
 
 
 def test_mad_com_piso_nao_exclui_variacao_pequena(cenario):
@@ -259,4 +265,4 @@ def test_mad_com_piso_nao_exclui_variacao_pequena(cenario):
         normalization.normalizar_dia(s, cenario["city_id"], HOJE)
         h = s.get(Hotel, cenario["hotel_id"])
         dia = compset.calcular(s, h, alvo, alvo, HOJE)[alvo]
-    assert not any(ln.excluido for ln in dia.linhas)
+    assert not any(ln.alerta for ln in dia.linhas) and dia.alertas == 0
