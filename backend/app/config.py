@@ -1,0 +1,42 @@
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Configuração via variáveis de ambiente (ou .env). Nenhuma chave fica no código."""
+
+    model_config = SettingsConfigDict(env_file=".env", env_prefix="RM_", extra="ignore")
+
+    # Banco: a aplicação conecta com um papel SEM superusuário, para o RLS valer.
+    database_url: str = "postgresql+psycopg://rm_app:rm_app@localhost:5432/agente_rm"
+    # Usado só por migrações/administração (cria papéis, políticas).
+    database_admin_url: str = "postgresql+psycopg://postgres@localhost:5432/agente_rm"
+
+    serpapi_key: str = ""
+    serpapi_base_url: str = "https://serpapi.com/search.json"
+    serpapi_timeout_s: float = 60.0
+    # Provedor de tarifas: "serpapi" (real) ou "replay" (respostas gravadas; testes/demonstração).
+    rate_provider: str = "serpapi"
+    replay_dir: str = "tests/fixtures/serpapi"
+
+    # Orçamento de buscas (mensal, global). O planejador nunca ultrapassa.
+    search_budget_month: int = 1000
+    # Reserva do orçamento para confirmações de "esgotado" e calibração.
+    search_budget_reserve_pct: float = 0.15
+
+    # Parâmetros de busca do Google Hotels
+    gl: str = "br"
+    hl: str = "pt-br"
+    currency: str = "BRL"
+    adults: int = 2
+
+    # Eventos via SerpApi: desligado por padrão (minimização de buscas).
+    serpapi_events_enabled: bool = False
+
+    default_timezone: str = "America/Sao_Paulo"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

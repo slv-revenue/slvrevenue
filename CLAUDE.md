@@ -1,0 +1,94 @@
+# CLAUDE.md — Agente de RM (Inteligência de Preço)
+
+Contexto para quem continuar este projeto, pessoa ou Claude Code. Leia junto com
+`README.md` (como rodar), `docs/proposta.md` (arquitetura, custos, plano) e
+`docs/questionario.md` (regras que alimentam o motor).
+
+## O produto
+
+HUB de Revenue Management hoteleiro. O dono do hotel contrata um **agente de RM** que
+faz o trabalho de um profissional (sem encargos de funcionário), supervisionado por um
+especialista com mais de 10 anos de RM (o idealizador do projeto). O primeiro módulo é
+o **Agente de Inteligência de Preço**: monitora o mercado, decide preços e restrições,
+aplica dentro dos limites aprovados pelo dono, explica cada decisão e mede o resultado.
+
+## Decisões já tomadas (não reabrir sem motivo)
+
+- **Mercado inicial: Brasília.** Demanda corporativa e governamental: terça a quinta fortes,
+  fim de semana fraco. **Feriados, emendas e pontos facultativos esvaziam a cidade**, então o
+  impacto padrão é negativo. Recessos do Congresso (julho e 22/12–01/02) derrubam a demanda.
+  Regras de praças de lazer ("véspera de feriado sobe preço") não valem aqui.
+- **Piloto: 1 a 5 hotéis**, ~25 concorrentes únicos.
+- **Stack:** Python 3.12+/FastAPI, SQLAlchemy 2, PostgreSQL 16, React + Vite + TypeScript.
+- **Channel manager: sandbox** (`app/integrations/demand/sandbox.py`) até a escolha do CM
+  real. Ele implementa os mesmos contratos de um CM real (`DemandSource` + `DistributionTarget`);
+  trocar de CM = escrever um adaptador novo e mudar `hotel.demand_source`.
+- **Buscas pagas mínimas** (SerpApi): Price Calendar 1×/dia por concorrente (uma busca cobre
+  o horizonte inteiro); busca de detalhe **só** para calibrar a normalização (1 concorrente/dia)
+  ou confirmar "esgotado". Orçamento mensal rígido (`RM_SEARCH_BUDGET_MONTH`, hoje 1.000).
+- **Toda resposta bruta é guardada para sempre** em `raw_fetch` e vira série histórica em
+  `rate_snapshot`. Relatórios e respostas do agente devem consultar esse histórico
+  (`app/market/history.py`), nunca fazer busca nova para responder pergunta.
+- **WhatsApp fica na etapa 4.**
+- **O LLM não decide preço.** O motor é determinístico (regras explicáveis → depois
+  estatística em modo sombra). LLM só para conversa e redação de relatórios.
+- **Respostas do questionário são versionadas** (`knowledge_answer`); nunca sobrescrever.
+
+## Estado atual
+
+**Etapa 1 concluída:** multi-tenant com RLS, coleta com orçamento, normalização, compset
+ponderado, esgotado, CM sandbox, importação CSV, pickup, feriados do DF, questionário,
+fila de jobs com rotina diária e calendário comparativo. 29 testes passando.
+
+**Pendências conhecidas:**
+1. **Parser do SerpApi Price Calendar não validado com resposta real.** A documentação não
+   pôde ser consultada durante o desenvolvimento; `SerpApiParser.parse_calendar` procura
+   datas e preços de forma tolerante. Na primeira coleta real: inspecionar `raw_fetch.payload`,
+   ajustar `app/integrations/rates/serpapi.py`, subir `SerpApiParser.versao` e rodar
+   `POST /jobs/reprocess` (refaz o histórico sem novas buscas). Depois, gravar respostas reais
+   em `backend/tests/fixtures/serpapi/` e cobrir com teste.
+2. **Questionário ainda sem respostas.** A Parte 1 (especialista) é pré-requisito da etapa 2.
+3. **Preços de SerpApi/WhatsApp** vieram de fontes de terceiros; confirmar antes de contratar.
+
+## Próximo passo: etapa 2
+
+Motor de decisão com regras editáveis sem programar (JSON versionado no banco, escopo
+global → mercado → hotel), justificativa em linguagem simples montada por template,
+limites do dono (piso, teto, variação diária, datas bloqueadas), ações críticas sempre com
+confirmação, estados de decisão (`suggested → pending_approval → approved → applied →
+reverted`), aplicação no CM sandbox com desfazer, medição de resultado de cada decisão e
+painel de supervisão. Os campos `tarifa_sugerida`, `tarifa_aplicada` e `justificativa` já
+existem no calendário. Detalhes em `docs/proposta.md` §1.6–1.7 e §3.
+
+## Convenções do código
+
+- **Isolamento:** toda tabela de hotel tem `tenant_id` e política de RLS
+  (`migrations/versions/0001_inicial.py`). A aplicação conecta como `rm_app`, que **não** é
+  superusuário (senão o RLS não vale). Use `session_scope(TenantContext(...))`; jobs internos
+  usam `TenantContext.system()`. Tabela nova de hotel → acrescentar em `TENANT_TABLES`
+  (`app/models.py`) e criar migração com a política.
+- Tabelas de **mercado** (cidade, concorrentes, coletas, eventos) não têm tenant: são
+  compartilhadas por cidade e nunca registram qual cliente pediu a coleta.
+- **Chaves e URLs só por variável de ambiente** (prefixo `RM_`, ver `.env.example`).
+- Toda alteração de configuração feita por usuário vai para `audit_log` (helper `auditar`).
+- Provedores externos ficam atrás de interfaces (`RateSource`, `DemandSource`,
+  `DistributionTarget`). Parser separado da requisição, para permitir reprocessar o bruto.
+- Datas "de hoje" usam `hoje_local()` (fuso `America/Sao_Paulo`), não `date.today()`.
+- Código, nomes e mensagens em português, como no restante do projeto.
+
+## Repositório
+
+`github.com/slv-revenue/slvrevenue` (organização slv-revenue). Trabalhe em branches e abra
+pull request para a `main`.
+
+## Rodar e testar
+
+```bash
+cd backend && . .venv/bin/activate
+python -m pytest -q                         # usa o banco agente_rm_test (precisa existir)
+ruff check app tests --select F,E9,B --ignore B008
+cd ../frontend && npm run build             # checagem de tipos + build
+```
+
+Sem chave da SerpApi, use `RM_RATE_PROVIDER=simulated` e `python -m app.cli demo` para ter
+dados de Brasília simulados (sem custo).
