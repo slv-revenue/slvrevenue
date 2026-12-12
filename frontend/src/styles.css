@@ -105,3 +105,6 @@ tr.com-alerta td { background: #fff4e5; }
   .conteudo { flex-direction: column; }
   .painel { width: 100%; position: static; max-height: none; }
 }
+
+tr.escolhido td { font-weight: 600; }
+.bloco h4 { margin: 12px 0 4px; font-size: 13px; }

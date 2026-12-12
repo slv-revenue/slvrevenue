@@ -58,6 +58,7 @@ def rodar_mercado(s: Session, city_id: uuid.UUID, d: date, source=None) -> dict:
     resumo = {
         "data": d.isoformat(), "buscas_calendario": len([i for i in plano.itens if i.motivo == "calendar_daily"]),
         "buscas_tarifa_propria": len([i for i in plano.itens if i.motivo == "calendar_proprio"]),
+        "buscas_preco_por_site": len([i for i in plano.itens if i.motivo == "canal_proprio"]),
         "buscas_calibracao": len([i for i in plano.itens if i.motivo == "calibration"]),
         "buscas_confirmacao": len(plano2.itens), "adiados": plano.adiados, "falhas": r1.falhas + r2.falhas,
         "falhas_detalhe": r1.falhas_detalhe + r2.falhas_detalhe, "normalizacao": norm, "renormalizados": renorm,

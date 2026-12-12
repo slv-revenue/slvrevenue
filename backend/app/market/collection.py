@@ -14,6 +14,9 @@ Princípios:
    concorrente principal. Assim a tarifa pública do hotel sai do mesmo lugar e na mesma
    base que a do compset. Não há confirmação de "esgotado" para ele (o hotel sabe a
    própria disponibilidade).
+   O preço **por site** (Booking.com, site oficial...) só vem da busca de detalhe, 1 busca
+   por data: `canal_proprio` busca `RM_CANAL_PROPRIO_DATAS_DIA` datas por dia em rodízio nos
+   próximos `RM_CANAL_PROPRIO_HORIZONTE` dias, sempre as que estão há mais tempo sem coleta.
 6. **Nunca repetir busca no mesmo dia:** se já há coleta OK hoje, não busca de novo.
    Falhas são retentadas pela fila; o bruto de toda resposta fica em raw_fetch.
 """
@@ -123,6 +126,27 @@ def _com_proprias(s: Session, city_id: uuid.UUID, comps: list[tuple[CompetitorPr
     return out + [(c, 0.0, True) for c in extra]
 
 
+def datas_canal_proprio(s: Session, settings: Settings, competitor_id: uuid.UUID, hoje: date) -> list[date]:
+    """Datas do rodízio de hoje: as há mais tempo sem busca de detalhe (nunca buscadas primeiro, depois as
+    mais próximas). Não repete data já buscada hoje."""
+    n, h = settings.canal_proprio_datas_dia, settings.canal_proprio_horizonte
+    if n <= 0 or h <= 0:
+        return []
+    ultima: dict[date, date] = {}
+    for params, coleta in s.execute(select(RawFetch.params, RawFetch.coleta_dia).where(
+            RawFetch.competitor_id == competitor_id, RawFetch.motivo == "canal_proprio",
+            RawFetch.status.in_(("ok", "empty")), RawFetch.coleta_dia >= hoje - timedelta(days=h))):
+        try:
+            d = date.fromisoformat(params["check_in_date"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        ultima[d] = max(coleta, ultima.get(d, coleta))
+    candidatas = [hoje + timedelta(days=i) for i in range(h)]
+    candidatas = [d for d in candidatas if ultima.get(d) != hoje]
+    candidatas.sort(key=lambda d: (ultima.get(d, date.min), d))
+    return candidatas[:n]
+
+
 def _ultima_coleta_ok(s: Session, competitor_id: uuid.UUID, engine: str) -> date | None:
     return s.scalar(
         select(func.max(RawFetch.coleta_dia)).where(
@@ -148,7 +172,20 @@ def planejar_rotina(s: Session, settings: Settings, provider: str, city_id: uuid
         dias_desde = (hoje - ultima).days if ultima else 999
         pendentes.append((c, peso, principal, dias_desde))
 
-    capacidade = orc.por_dia_rotina
+    # preço por site do próprio hotel: entra no ritmo diário antes de espaçar os concorrentes,
+    # para o orçamento não acabar no fim do mês. Os principais (incluindo o calendário do próprio
+    # hotel) são sempre coletados; o que sobra do ritmo diário vai para as datas por site.
+    n_principais = sum(1 for _, _, p, _ in pendentes if p)
+    vaga_canal = max(0, int(orc.por_dia_rotina) - n_principais)
+    canal_hoje: list[tuple[CompetitorProperty, date]] = []
+    for c, _, _ in comps:
+        if c.id in proprias:
+            canal_hoje += [(c, d) for d in datas_canal_proprio(s, settings, c.id, hoje)]
+    if len(canal_hoje) > vaga_canal:
+        plano.orcamento["datas_por_site_cortadas"] = len(canal_hoje) - vaga_canal
+        canal_hoje = canal_hoje[:vaga_canal]
+
+    capacidade = orc.por_dia_rotina - len(canal_hoje)
     n = len(comps)
     # Se coletar todos todo dia estoura o orçamento, espaça os de menor prioridade.
     # Intervalo necessário: menor k em {1,2,3,7} com n/k <= capacidade.
@@ -173,6 +210,18 @@ def planejar_rotina(s: Session, settings: Settings, provider: str, city_id: uuid
             plano.itens.append(PlanItem(motivo, Engine.CALENDAR, c.id,
                                         params_calendario(settings, c.property_token, hoje), prioridade=peso))
             usados += 1
+
+    # --- 1b. preço por site do próprio hotel (busca de detalhe em rodízio)
+    for c, d in canal_hoje:
+        if usados >= orc.restante:
+            plano.adiados.append({"competitor_id": str(c.id), "nome": c.nome, "motivo": "orcamento_esgotado",
+                                  "stay_date": d.isoformat()})
+            break
+        plano.itens.append(PlanItem("canal_proprio", Engine.DETAIL, c.id, {
+            **base, "q": c.nome, "property_token": c.property_token, "adults": settings.adults,
+            "check_in_date": d.isoformat(), "check_out_date": (d + timedelta(days=1)).isoformat()},
+            stay_date=d))
+        usados += 1
 
     # --- 2. calibração mensal: no máximo 1 concorrente por dia (2 buscas: uma terça e um
     # sábado a partir de +14 dias). Com 25 concorrentes, cada um é calibrado ~1x/mês.

@@ -29,11 +29,25 @@ export interface FontePreco {
   coleta_dia: string | null;
 }
 
+export interface PrecoSite {
+  canal: string;
+  preco: Num;
+  preco_base_mercado: Num;
+  quarto: string | null;
+  inclui_cafe: boolean | null;
+  reembolsavel: boolean | null;
+  oficial: boolean;
+}
+
 export interface TarifaPublica {
   preco: Num;
   preco_base_mercado: Num;
-  status: string;
+  status: string; // ok | sem_site | sem_coleta | ausente | esgotado_confirmado
+  canal: string | null; // site escolhido (ex.: Booking.com); nulo = menor preço do Google
   fonte: FontePreco;
+  // só no detalhe do dia
+  menor_google?: { preco: Num; preco_base_mercado: Num; status: string; fonte: FontePreco } | null;
+  sites?: PrecoSite[];
 }
 
 export interface Dia {
@@ -89,6 +103,7 @@ export interface DetalheDia {
     publica: TarifaPublica | null;
     publica_vs_cm_pct: number | null;
     propriedade_mercado_vinculada: boolean;
+    canal_selecionado: string | null;
   };
   posicao: Dia["posicao"];
   diferenca_pct: number | null;
@@ -128,7 +143,21 @@ export function api(token: string) {
     }
     return r.json() as Promise<T>;
   }
+  async function put<T>(path: string, body: unknown): Promise<T> {
+    const r = await fetch(`/api${path}`, {
+      method: "PUT",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!r.ok) {
+      const b = await r.json().catch(() => ({}));
+      throw new ApiError(r.status, typeof b.detail === "string" ? b.detail : r.statusText);
+    }
+    return r.json() as Promise<T>;
+  }
   return {
+    escolherCanal: (hotelId: string, canal: string | null) =>
+      put<{ canal: string | null }>(`/hotels/${hotelId}/public-rate/channel`, { canal }),
     me: () => get<{ nome: string; papel: string }>("/me"),
     hotels: () => get<Hotel[]>("/hotels"),
     month: (hotelId: string, mes: string) => get<Mes>(`/hotels/${hotelId}/calendar?mes=${mes}`),

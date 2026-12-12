@@ -141,7 +141,7 @@ class RawFetch(Base):
     http_status: Mapped[int | None] = mapped_column(Integer, nullable=True)
     erro: Mapped[str | None] = mapped_column(Text, nullable=True)
     cost_units: Mapped[int] = mapped_column(Integer, default=1)
-    motivo: Mapped[str] = mapped_column(String(40))  # calendar_daily | calendar_proprio | soldout_check | calibration | resolve | events
+    motivo: Mapped[str] = mapped_column(String(40))  # calendar_daily | calendar_proprio | canal_proprio | soldout_check | calibration | resolve | events
     payload: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
     parser_versao: Mapped[int] = mapped_column(Integer, default=1)
 
@@ -264,6 +264,9 @@ class Hotel(Base):
     # de calendário por dia), dá a tarifa pública do hotel sem depender do channel manager.
     propriedade_mercado_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("competitor_property.id"), nullable=True)
+    # Site cujo preço (no Google Hotels) vale como "minha tarifa" pública. Nulo = menor preço do Google.
+    canal_tarifa_publica: Mapped[str | None] = mapped_column(String(80), nullable=True, default="Booking.com",
+                                                             server_default="Booking.com")
     criado_em: Mapped[datetime] = _created()
 
     city: Mapped[City] = relationship()

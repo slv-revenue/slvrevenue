@@ -32,6 +32,10 @@ class Settings(BaseSettings):
     adults: int = 2
     # Price Calendar: dias à frente cobertos por uma busca (start_date = hoje, end_date = hoje + N)
     calendar_dias: int = 90
+    # Preço por site (ex.: Booking.com) do próprio hotel: busca de detalhe do Google Hotels,
+    # 1 busca por data. Quantas datas por dia e até quantos dias à frente (rodízio).
+    canal_proprio_datas_dia: int = 7
+    canal_proprio_horizonte: int = 14
 
     # Eventos via SerpApi: desligado por padrão (minimização de buscas).
     serpapi_events_enabled: bool = False

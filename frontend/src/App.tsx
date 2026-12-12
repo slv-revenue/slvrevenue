@@ -16,6 +16,7 @@ export function App() {
   const [diaSel, setDiaSel] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
+  const [versao, setVersao] = useState(0);
   const cli = useMemo(() => api(token), [token]);
 
   useEffect(() => {
@@ -43,7 +44,7 @@ export function App() {
       .then(setDados)
       .catch((e) => setErro(String(e.message)))
       .finally(() => setCarregando(false));
-  }, [cli, hotelId, mes]);
+  }, [cli, hotelId, mes, versao]);
 
   function sair() {
     localStorage.removeItem("rm_token");
@@ -107,7 +108,8 @@ export function App() {
             <Calendario mes={dados} hoje={hojeISO()} selecionado={diaSel} onSelecionar={setDiaSel} />
           )}
         </div>
-        {diaSel && hotelId && <PainelDia cli={cli} hotelId={hotelId} data={diaSel} onFechar={() => setDiaSel(null)} />}
+        {diaSel && hotelId && <PainelDia cli={cli} hotelId={hotelId} data={diaSel} onFechar={() => setDiaSel(null)}
+                                          onAlterado={() => setVersao((v) => v + 1)} />}
       </section>
     </div>
   );
