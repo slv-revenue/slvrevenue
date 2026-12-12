@@ -1,0 +1,460 @@
+{
+ "dados": [
+  {
+   "id": 83154,
+   "uri": "https://dadosabertos.camara.leg.br/api/v2/eventos/83154",
+   "dataHoraInicio": "2026-12-02T14:15",
+   "dataHoraFim": "2026-12-02T17:20",
+   "situacao": "Encerrada (Final)",
+   "descricaoTipo": "Seminário",
+   "descricao": "Regulamentação e implementação do Sistema Brasileiro de Comércio de Emissões (SBCE)\r\n <p><strong>Seminário - Regulamenta",
+   "localExterno": null,
+   "orgaos": [
+    {
+     "id": 539419,
+     "uri": "https://dadosabertos.camara.leg.br/api/v2/orgaos/539419",
+     "sigla": "CEENERG",
+     "nome": "Comissão Especial para estudo, avaliação e acompanhamento das iniciativas e medidas adotadas para transição energética - Fontes Renováveis e Produção de Hidrogênio Verde no Brasil",
+     "apelido": "Transição Energética e Produção de Hidrogênio Verde",
+     "codTipoOrgao": 3,
+     "tipoOrgao": "Comissão Especial",
+     "nomePublicacao": "Comissão Especial sobre Transição Energética e Produção de Hidrogênio Verde",
+     "nomeResumido": "Hidrogênio Verde"
+    }
+   ],
+   "localCamara": {
+    "nome": "Anexo II, Plenário 13",
+    "predio": null,
+    "sala": null,
+    "andar": null
+   },
+   "urlRegistro": "https://www.youtube.com/watch?v=T5iS5GIS-J8"
+  },
+  {
+   "id": 83240,
+   "uri": "https://dadosabertos.camara.leg.br/api/v2/eventos/83240",
+   "dataHoraInicio": "2026-12-02T11:10",
+   "dataHoraFim": "2026-12-02T12:15",
+   "situacao": "Encerrada",
+   "descricaoTipo": "Sessão Não Deliberativa Solene",
+   "descricao": "Sessão Solene para outorga da Medalha do Mérito Legislativo",
+   "localExterno": null,
+   "orgaos": [
+    {
+     "id": 180,
+     "uri": "https://dadosabertos.camara.leg.br/api/v2/orgaos/180",
+     "sigla": "PLEN",
+     "nome": "Plenário",
+     "apelido": "Plenário",
+     "codTipoOrgao": 26,
+     "tipoOrgao": "Plenário Virtual",
+     "nomePublicacao": "Plenário",
+     "nomeResumido": "Plenário"
+    }
+   ],
+   "localCamara": {
+    "nome": "Plenário da Câmara dos Deputados",
+    "predio": null,
+    "sala": null,
+    "andar": null
+   },
+   "urlRegistro": null
+  },
+  {
+   "id": 83247,
+   "uri": "https://dadosabertos.camara.leg.br/api/v2/eventos/83247",
+   "dataHoraInicio": "2026-12-02T16:51",
+   "dataHoraFim": "2026-12-02T19:02",
+   "situacao": "Encerrada (Final)",
+   "descricaoTipo": "Audiência Pública",
+   "descricao": "Ensino de Filosofia e Sociologia no Brasil: importância e desafios de implementação nas redes de ensino\r\n <p>1) PAULA RE",
+   "localExterno": null,
+   "orgaos": [
+    {
+     "id": 2009,
+     "uri": "https://dadosabertos.camara.leg.br/api/v2/orgaos/2009",
+     "sigla": "CE",
+     "nome": "Comissão de Educação",
+     "apelido": "Educação",
+     "codTipoOrgao": 2,
+     "tipoOrgao": "Comissão Permanente",
+     "nomePublicacao": "Comissão de Educação",
+     "nomeResumido": "Educação"
+    }
+   ],
+   "localCamara": {
+    "nome": "Anexo II, Plenário 06",
+    "predio": null,
+    "sala": null,
+    "andar": null
+   },
+   "urlRegistro": "https://www.youtube.com/watch?v=_Nq0wVGrzXc"
+  },
+  {
+   "id": 83278,
+   "uri": "https://dadosabertos.camara.leg.br/api/v2/eventos/83278",
+   "dataHoraInicio": "2026-12-02T14:22",
+   "dataHoraFim": "2026-12-02T14:31",
+   "situacao": "Encerrada (Final)",
+   "descricaoTipo": "Reunião Deliberativa",
+   "descricao": "Discussão e votação de propostas legislativas",
+   "localExterno": null,
+   "orgaos": [
+    {
+     "id": 536996,
+     "uri": "https://dadosabertos.camara.leg.br/api/v2/orgaos/536996",
+     "sigla": "CCULT",
+     "nome": "Comissão de Cultura",
+     "apelido": "Cultura",
+     "codTipoOrgao": 2,
+     "tipoOrgao": "Comissão Permanente",
+     "nomePublicacao": "Comissão de Cultura",
+     "nomeResumido": "Cultura"
+    }
+   ],
+   "localCamara": {
+    "nome": "Anexo II, Plenário 10",
+    "predio": null,
+    "sala": null,
+    "andar": null
+   },
+   "urlRegistro": "https://www.youtube.com/watch?v=ig-Dm07-c0k"
+  },
+  {
+   "id": 83303,
+   "uri": "https://dadosabertos.camara.leg.br/api/v2/eventos/83303",
+   "dataHoraInicio": "2026-12-01T14:00",
+   "dataHoraFim": null,
+   "situacao": "Cancelada",
+   "descricaoTipo": "Homenagem",
+   "descricao": "Honraria Manoel José Gomes Tubino na Atividade Física\r\n Homenagem aos profissionais de Educação Física que se destacaram",
+   "localExterno": "Salão Nobre",
+   "orgaos": [
+    {
+     "id": 537236,
+     "uri": "https://dadosabertos.camara.leg.br/api/v2/orgaos/537236",
+     "sigla": "CESPO",
+     "nome": "Comissão do Esporte",
+     "apelido": "Esporte",
+     "codTipoOrgao": 2,
+     "tipoOrgao": "Comissão Permanente",
+     "nomePublicacao": "Comissão do Esporte",
+     "nomeResumido": "Esportes"
+    }
+   ],
+   "localCamara": {
+    "nome": null,
+    "predio": null,
+    "sala": null,
+    "andar": null
+   },
+   "urlRegistro": null
+  },
+  {
+   "id": 83350,
+   "uri": "https://dadosabertos.camara.leg.br/api/v2/eventos/83350",
+   "dataHoraInicio": "2026-12-01T17:00",
+   "dataHoraFim": null,
+   "situacao": "Cancelada",
+   "descricaoTipo": "Seminário",
+   "descricao": "Caminhos que sustentam: balanço de atuação da CPOVOS em 2026\r\n REQ 98/2026, de autoria da Deputada Juliana Cardoso, subs",
+   "localExterno": "Salão Nobre da Câmara dos Deputados",
+   "orgaos": [
+    {
+     "id": 539384,
+     "uri": "https://dadosabertos.camara.leg.br/api/v2/orgaos/539384",
+     "sigla": "CPOVOS",
+     "nome": "Comissão da Amazônia e dos Povos Originários e Tradicionais",
+     "apelido": "Amazônia e dos Povos Originários e Tradicionais",
+     "codTipoOrgao": 2,
+     "tipoOrgao": "Comissão Permanente",
+     "nomePublicacao": "Comissão da Amazônia e dos Povos Originários e Tradicionais",
+     "nomeResumido": "Amazônia"
+    }
+   ],
+   "localCamara": {
+    "nome": null,
+    "predio": null,
+    "sala": null,
+    "andar": null
+   },
+   "urlRegistro": null
+  },
+  {
+   "id": 83358,
+   "uri": "https://dadosabertos.camara.leg.br/api/v2/eventos/83358",
+   "dataHoraInicio": "2026-12-01T14:00",
+   "dataHoraFim": null,
+   "situacao": "Cancelada",
+   "descricaoTipo": "Audiência Pública",
+   "descricao": "Dívidas do Estado de Minas Gerais com a União \r\n Convidados:\r\n\r\n1) Senador Cleitinho\r\n\r\n2) Governo do Estado de Minas Ge",
+   "localExterno": null,
+   "orgaos": [
+    {
+     "id": 2010,
+     "uri": "https://dadosabertos.camara.leg.br/api/v2/orgaos/2010",
+     "sigla": "CFT",
+     "nome": "Comissão de Finanças e Tributação",
+     "apelido": "Finanças e Tributação",
+     "codTipoOrgao": 2,
+     "tipoOrgao": "Comissão Permanente",
+     "nomePublicacao": "Comissão de Finanças e Tributação",
+     "nomeResumido": "Finanças e Tributação"
+    }
+   ],
+   "localCamara": {
+    "nome": "A Definir",
+    "predio": null,
+    "sala": null,
+    "andar": null
+   },
+   "urlRegistro": null
+  },
+  {
+   "id": 83366,
+   "uri": "https://dadosabertos.camara.leg.br/api/v2/eventos/83366",
+   "dataHoraInicio": "2026-12-02T10:16",
+   "dataHoraFim": "2026-12-02T12:09",
+   "situacao": "Encerrada (Final)",
+   "descricaoTipo": "Reunião Deliberativa",
+   "descricao": "Discussão e votação de propostas legislativas",
+   "localExterno": null,
+   "orgaos": [
+    {
+     "id": 2009,
+     "uri": "https://dadosabertos.camara.leg.br/api/v2/orgaos/2009",
+     "sigla": "CE",
+     "nome": "Comissão de Educação",
+     "apelido": "Educação",
+     "codTipoOrgao": 2,
+     "tipoOrgao": "Comissão Permanente",
+     "nomePublicacao": "Comissão de Educação",
+     "nomeResumido": "Educação"
+    }
+   ],
+   "localCamara": {
+    "nome": "Anexo II, Plenário 10",
+    "predio": null,
+    "sala": null,
+    "andar": null
+   },
+   "urlRegistro": "https://www.youtube.com/watch?v=utG3YNTVAM8"
+  },
+  {
+   "id": 83375,
+   "uri": "https://dadosabertos.camara.leg.br/api/v2/eventos/83375",
+   "dataHoraInicio": "2026-12-01T14:00",
+   "dataHoraFim": null,
+   "situacao": "Cancelada",
+   "descricaoTipo": "Reunião Deliberativa",
+   "descricao": "Discussão e votação do Parecer do Relator, Dep. Aureo Ribeiro\r\n <p><strong>Discussão e votação do Parecer do Relator, De",
+   "localExterno": null,
+   "orgaos": [
+    {
+     "id": 539360,
+     "uri": "https://dadosabertos.camara.leg.br/api/v2/orgaos/539360",
+     "sigla": "PL808514",
+     "nome": "Comissão Especial destinada a proferir parecer ao Projeto de Lei nº 8085, de 2014, do Senado Federal, que \"altera a Lei nº 9.503, de 23 de setembro de 1997, que institui o Código de Trânsito Brasileiro, para instituir a obrigatoriedade da prática de direção veicular em vias públicas para fins de formação de condutores\"",
+     "apelido": "PL 8085/14 - Alteração no Código de Trânsito Brasileiro",
+     "codTipoOrgao": 3,
+     "tipoOrgao": "Comissão Especial",
+     "nomePublicacao": "Comissão Especial sobre Alteração no Código de Trânsito Brasileiro (PL 8085/14)",
+     "nomeResumido": "Código de Trânsito Brasileiro"
+    }
+   ],
+   "localCamara": {
+    "nome": "A Definir",
+    "predio": null,
+    "sala": null,
+    "andar": null
+   },
+   "urlRegistro": null
+  },
+  {
+   "id": 83378,
+   "uri": "https://dadosabertos.camara.leg.br/api/v2/eventos/83378",
+   "dataHoraInicio": "2026-12-01T15:00",
+   "dataHoraFim": null,
+   "situacao": "Cancelada",
+   "descricaoTipo": "Reunião Deliberativa",
+   "descricao": "Discussão e votação de propostas legislativas",
+   "localExterno": null,
+   "orgaos": [
+    {
+     "id": 539386,
+     "uri": "https://dadosabertos.camara.leg.br/api/v2/orgaos/539386",
+     "sigla": "CICS",
+     "nome": "Comissão de Indústria, Comércio e Serviços",
+     "apelido": "Indústria, Comércio e Serviços",
+     "codTipoOrgao": 2,
+     "tipoOrgao": "Comissão Permanente",
+     "nomePublicacao": "Comissão de Indústria, Comércio e Serviços",
+     "nomeResumido": "Indústria e Comércio"
+    }
+   ],
+   "localCamara": {
+    "nome": "Anexo II, Plenário 05",
+    "predio": null,
+    "sala": null,
+    "andar": null
+   },
+   "urlRegistro": null
+  },
+  {
+   "id": 83384,
+   "uri": "https://dadosabertos.camara.leg.br/api/v2/eventos/83384",
+   "dataHoraInicio": "2026-12-02T08:00",
+   "dataHoraFim": null,
+   "situacao": "Cancelada",
+   "descricaoTipo": "Audiência Pública",
+   "descricao": "Integridade e conformidade na gestão de recursos do Fundo Nacional de Desenvolvimento da Educação na aquisiçã de aliment",
+   "localExterno": null,
+   "orgaos": [
+    {
+     "id": 2011,
+     "uri": "https://dadosabertos.camara.leg.br/api/v2/orgaos/2011",
+     "sigla": "CFFC",
+     "nome": "Comissão de Fiscalização Financeira e Controle",
+     "apelido": "Fiscalização Financeira e Controle",
+     "codTipoOrgao": 2,
+     "tipoOrgao": "Comissão Permanente",
+     "nomePublicacao": "Comissão de Fiscalização Financeira e Controle",
+     "nomeResumido": "Fiscalização Financeira"
+    }
+   ],
+   "localCamara": {
+    "nome": "Anexo II, Plenário 09",
+    "predio": null,
+    "sala": null,
+    "andar": null
+   },
+   "urlRegistro": null
+  },
+  {
+   "id": 85463,
+   "uri": "https://dadosabertos.camara.leg.br/api/v2/eventos/85463",
+   "dataHoraInicio": "2026-12-02T10:11",
+   "dataHoraFim": "2026-12-02T10:33",
+   "situacao": "Encerrada (Final)",
+   "descricaoTipo": "Reunião Deliberativa",
+   "descricao": "Discussão e votação de propostas legislativas\r\n <p><strong> A</strong> - Indicações de beneficiários para emendas da com",
+   "localExterno": null,
+   "orgaos": [
+    {
+     "id": 2017,
+     "uri": "https://dadosabertos.camara.leg.br/api/v2/orgaos/2017",
+     "sigla": "CINDRE",
+     "nome": "Comissão de Integração Nacional e Desenvolvimento Regional",
+     "apelido": "Integração Nacional e Desenvolvimento Regional",
+     "codTipoOrgao": 2,
+     "tipoOrgao": "Comissão Permanente",
+     "nomePublicacao": "Comissão de Integração Nacional e Desenvolvimento Regional",
+     "nomeResumido": "Integração Nacional"
+    }
+   ],
+   "localCamara": {
+    "nome": "Anexo II, Plenário 15",
+    "predio": null,
+    "sala": null,
+    "andar": null
+   },
+   "urlRegistro": "https://www.youtube.com/watch?v=wrlMtFHdnt8"
+  },
+  {
+   "id": 85597,
+   "uri": "https://dadosabertos.camara.leg.br/api/v2/eventos/85597",
+   "dataHoraInicio": "2026-12-02T14:59",
+   "dataHoraFim": "2026-12-02T21:59",
+   "situacao": "Encerrada",
+   "descricaoTipo": "Sessão Deliberativa",
+   "descricao": "Sessão Deliberativa Extraordinária Semipresencial (AM nº 123/2020)",
+   "localExterno": null,
+   "orgaos": [
+    {
+     "id": 180,
+     "uri": "https://dadosabertos.camara.leg.br/api/v2/orgaos/180",
+     "sigla": "PLEN",
+     "nome": "Plenário",
+     "apelido": "Plenário",
+     "codTipoOrgao": 26,
+     "tipoOrgao": "Plenário Virtual",
+     "nomePublicacao": "Plenário",
+     "nomeResumido": "Plenário"
+    }
+   ],
+   "localCamara": {
+    "nome": "Plenário da Câmara dos Deputados",
+    "predio": null,
+    "sala": null,
+    "andar": null
+   },
+   "urlRegistro": "https://www.youtube.com/watch?v=PB745_hD-HY"
+  },
+  {
+   "id": 85631,
+   "uri": "https://dadosabertos.camara.leg.br/api/v2/eventos/85631",
+   "dataHoraInicio": "2026-12-03T13:32",
+   "dataHoraFim": "2026-12-03T17:59",
+   "situacao": "Encerrada",
+   "descricaoTipo": "Sessão Deliberativa",
+   "descricao": "Sessão Deliberativa Extraordinária Semipresencial (AM nº 123/2020)",
+   "localExterno": null,
+   "orgaos": [
+    {
+     "id": 180,
+     "uri": "https://dadosabertos.camara.leg.br/api/v2/orgaos/180",
+     "sigla": "PLEN",
+     "nome": "Plenário",
+     "apelido": "Plenário",
+     "codTipoOrgao": 26,
+     "tipoOrgao": "Plenário Virtual",
+     "nomePublicacao": "Plenário",
+     "nomeResumido": "Plenário"
+    }
+   ],
+   "localCamara": {
+    "nome": "Plenário da Câmara dos Deputados",
+    "predio": null,
+    "sala": null,
+    "andar": null
+   },
+   "urlRegistro": "https://www.youtube.com/watch?v=cz6PeECfHiI"
+  },
+  {
+   "id": 85651,
+   "uri": "https://dadosabertos.camara.leg.br/api/v2/eventos/85651",
+   "dataHoraInicio": "2026-12-04T11:16",
+   "dataHoraFim": "2026-12-04T12:43",
+   "situacao": "Encerrada",
+   "descricaoTipo": "Sessão Deliberativa",
+   "descricao": "Sessão Deliberativa Extraordinária Semipresencial (AM nº 123/2020)",
+   "localExterno": null,
+   "orgaos": [
+    {
+     "id": 180,
+     "uri": "https://dadosabertos.camara.leg.br/api/v2/orgaos/180",
+     "sigla": "PLEN",
+     "nome": "Plenário",
+     "apelido": "Plenário",
+     "codTipoOrgao": 26,
+     "tipoOrgao": "Plenário Virtual",
+     "nomePublicacao": "Plenário",
+     "nomeResumido": "Plenário"
+    }
+   ],
+   "localCamara": {
+    "nome": "Plenário da Câmara dos Deputados",
+    "predio": null,
+    "sala": null,
+    "andar": null
+   },
+   "urlRegistro": "https://www.youtube.com/watch?v=8AxiMv6nt0A"
+  }
+ ],
+ "links": [
+  {
+   "rel": "self",
+   "href": "x"
+  }
+ ]
+}

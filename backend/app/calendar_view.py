@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.demand import pickup
-from app.market import compset, events
+from app.market import compset, congresso, events
 from app.models import City, DailyOTB, Hotel, HotelRate, RatePlan, RoomType
 
 
@@ -48,6 +48,7 @@ def mes(s: Session, hotel: Hotel, ano: int, mes_: int, hoje: date) -> dict:
     futuras = [d for d in comp if d >= hoje]
     pk = pickup.calcular(s, hotel.id, futuras, hoje) if futuras else {}
     evs = events.eventos_no_periodo(s, hotel.city_id, inicio, fim)
+    cong = congresso.por_dia(s, inicio, fim, hoje) if city.uf == "DF" else {}
     dias = []
     for d, c in comp.items():
         minha = tarifas.get(d)
@@ -67,6 +68,7 @@ def mes(s: Session, hotel: Hotel, ano: int, mes_: int, hoje: date) -> dict:
             "pickup_7d": p.pickup if p else None, "pickup_desvio_pct": p.desvio_pct if p else None,
             "eventos": [{"nome": e.nome, "categoria": e.categoria, "impacto_ocup_pct": e.impacto_ocup_pct}
                         for e in evs if e.inicio <= d <= e.fim],
+            "congresso": cong.get(d),
         })
     return {"hotel_id": hotel.id, "ano": ano, "mes": mes_, "tolerancia_pct": hotel.tolerancia_calendario_pct,
             "dias": dias}
@@ -91,6 +93,7 @@ def dia(s: Session, hotel: Hotel, d: date, hoje: date) -> dict:
         "pickup": p.__dict__ if p else None,
         "eventos": [{"nome": e.nome, "categoria": e.categoria, "impacto_ocup_pct": e.impacto_ocup_pct, "fonte": e.fonte}
                     for e in events.eventos_no_periodo(s, hotel.city_id, d, d)],
+        "congresso": congresso.por_dia(s, d, d, hoje).get(d) if city.uf == "DF" else None,
         "justificativa": None,  # etapa 2
         "normalizacao": {"base": "quarto de referência, com café, reembolsável, com taxas",
                          "cafe_valor": city.cafe_valor, "nao_reembolsavel_desconto_pct": city.nao_reembolsavel_desconto_pct},

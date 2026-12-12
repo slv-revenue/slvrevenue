@@ -101,6 +101,23 @@ if (-not (Test-Path $marcaSetup)) {
     ) | Set-Content -Path $arquivoTokens -Encoding UTF8
     New-Item -ItemType File -Path $marcaSetup -Force | Out-Null
     Write-Host "Tokens salvos em: $arquivoTokens" -ForegroundColor Green
+
+    Passo "Baixando 1 ano de agenda do Congresso (Camara e Senado, gratuito; cerca de 1 minuto)"
+    $desde = (Get-Date).AddDays(-365).ToString("yyyy-MM-dd")
+    & $pyVenv -m app.cli congresso --desde $desde
+    if ($LASTEXITCODE -ne 0) { Write-Host "Aviso: nao foi possivel baixar a agenda agora; tentaremos na proxima abertura." -ForegroundColor Yellow }
+} else {
+    # ------------------------------------------------------------ toda abertura: atualiza
+    Set-Location $backend
+    Passo "Atualizando dependencias e banco (versao nova do sistema, se houver)"
+    & $pyVenv -m pip install -r requirements.txt --quiet
+    if ($LASTEXITCODE -ne 0) { Falha "Falha ao atualizar as dependencias do backend." }
+    & $pyVenv -m app.cli migrate
+    if ($LASTEXITCODE -ne 0) { Falha "Falha ao atualizar as tabelas (migrate)." }
+
+    Passo "Atualizando a agenda do Congresso"
+    & $pyVenv -m app.cli congresso
+    if ($LASTEXITCODE -ne 0) { Write-Host "Aviso: nao foi possivel atualizar a agenda agora (sem internet?)." -ForegroundColor Yellow }
 }
 
 if (-not (Test-Path (Join-Path $frontend "node_modules"))) {

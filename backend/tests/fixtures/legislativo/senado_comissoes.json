@@ -1,0 +1,208 @@
+{
+ "AgendaReuniao": {
+  "Metadados": {
+   "Versao": "12/12/2026 16:13:51",
+   "VersaoServico": "2",
+   "DataVersaoServico": "2020-08-07",
+   "DescricaoDataSet": "Agenda das Reuniões das Comissões no período informado."
+  },
+  "reunioes": {
+   "reuniao": [
+    {
+     "codigo": "15123",
+     "titulo": "85ª Reunião Extraordinária",
+     "colegiadoCriador": {
+      "codigo": "834",
+      "sigla": "CDH",
+      "nome": "Comissão de Direitos Humanos e Legislação Participativa",
+      "siglaCasa": "SF",
+      "codigoTipo": "21",
+      "descricaoTipo": "Comissão Permanente"
+     },
+     "dataInicio": "2026-12-11T10:00:00.000",
+     "situacao": "Realizada",
+     "tipoPresenca": "Presencial",
+     "realizada": "true"
+    },
+    {
+     "codigo": "15102",
+     "titulo": "61ª Reunião Extraordinária Semipresencial",
+     "colegiadoCriador": {
+      "codigo": "40",
+      "sigla": "CAS",
+      "nome": "Comissão de Assuntos Sociais",
+      "siglaCasa": "SF",
+      "codigoTipo": "21",
+      "descricaoTipo": "Comissão Permanente"
+     },
+     "dataInicio": "2026-12-10T10:15:00.000",
+     "situacao": "Realizada",
+     "tipoPresenca": "Semipresencial",
+     "realizada": "true"
+    },
+    {
+     "codigo": "15145",
+     "titulo": "60ª Reunião Extraordinária Semipresencial",
+     "colegiadoCriador": {
+      "codigo": "40",
+      "sigla": "CAS",
+      "nome": "Comissão de Assuntos Sociais",
+      "siglaCasa": "SF",
+      "codigoTipo": "21",
+      "descricaoTipo": "Comissão Permanente"
+     },
+     "dataInicio": "2026-12-10T10:00:00.000",
+     "situacao": "Realizada",
+     "tipoPresenca": "Semipresencial",
+     "realizada": "true"
+    },
+    {
+     "codigo": "15090",
+     "titulo": "85ª Reunião Extraordinária",
+     "colegiadoCriador": {
+      "codigo": "834",
+      "sigla": "CDH",
+      "nome": "Comissão de Direitos Humanos e Legislação Participativa",
+      "siglaCasa": "SF",
+      "codigoTipo": "21",
+      "descricaoTipo": "Comissão Permanente"
+     },
+     "dataInicio": "2026-12-10T10:00:00.000",
+     "situacao": "Não Realizada",
+     "tipoPresenca": "Presencial",
+     "realizada": "false"
+    },
+    {
+     "codigo": "15151",
+     "titulo": "12ª Reunião Semipresencial",
+     "colegiadoCriador": {
+      "codigo": "1774",
+      "sigla": "CMCVM",
+      "nome": "Comissão Permanente Mista de Combate à Violência contra a Mulher",
+      "siglaCasa": "CN",
+      "codigoTipo": "41",
+      "descricaoTipo": "Comissão Permanente",
+      "materiasOriginadoras": {
+       "nomeFormatado": "OFN 12/2015",
+       "sigla": "OFN",
+       "numero": "00012",
+       "ano": "2015",
+       "idProcesso": "2600591",
+       "codMateriaLegado": "119800"
+      }
+     },
+     "dataInicio": "2026-12-09T14:30:00.000",
+     "situacao": "Realizada",
+     "tipoPresenca": "Semipresencial",
+     "realizada": "true"
+    },
+    {
+     "codigo": "15155",
+     "titulo": "2ª Reunião Semipresencial",
+     "colegiadoCriador": {
+      "codigo": "2880",
+      "sigla": "CMMPV 1393/2026",
+      "nome": "Comissão Mista da Medida Provisória n° 1393, de 2026",
+      "siglaCasa": "CN",
+      "codigoTipo": "42",
+      "descricaoTipo": "Comissão de Medida Provisória",
+      "materiasOriginadoras": {
+       "nomeFormatado": "MPV 1393/2026",
+       "sigla": "MPV",
+       "numero": "01393",
+       "ano": "2026",
+       "idProcesso": "9110673",
+       "codMateriaLegado": "175870"
+      }
+     },
+     "dataInicio": "2026-12-09T14:30:00.000",
+     "situacao": "Suspensa",
+     "tipoPresenca": "Semipresencial",
+     "realizada": "false"
+    },
+    {
+     "codigo": "15143",
+     "titulo": "20ª Reunião Semipresencial",
+     "colegiadoCriador": {
+      "codigo": "2816",
+      "sigla": "CTCIVIL",
+      "nome": "Comissão Temporária para examinar o Projeto de Lei n° 4, de 2025 (Art. 374 RISF)",
+      "siglaCasa": "SF",
+      "codigoTipo": "24",
+      "descricaoTipo": "Comissão Temporária Interna",
+      "materiasOriginadoras": [
+       {
+        "nomeFormatado": "ATS 19/2025",
+        "sigla": "ATS",
+        "numero": "00019",
+        "ano": "2025",
+        "idProcesso": "8918602",
+        "codMateriaLegado": "170584"
+       },
+       {
+        "nomeFormatado": "PL 4/2025",
+        "sigla": "PL",
+        "numero": "00004",
+        "ano": "2025",
+        "idProcesso": "8786015",
+        "codMateriaLegado": "166998"
+       }
+      ]
+     },
+     "dataInicio": "2026-12-09T14:30:00.000",
+     "situacao": "Realizada",
+     "tipoPresenca": "Semipresencial",
+     "realizada": "true"
+    },
+    {
+     "codigo": "15147",
+     "titulo": "27ª Reunião Extraordinária Semipresencial",
+     "colegiadoCriador": {
+      "codigo": "1307",
+      "sigla": "CRA",
+      "nome": "Comissão de Agricultura e Reforma Agrária",
+      "siglaCasa": "SF",
+      "codigoTipo": "21",
+      "descricaoTipo": "Comissão Permanente"
+     },
+     "dataInicio": "2026-12-09T14:10:00.000",
+     "situacao": "Realizada",
+     "tipoPresenca": "Semipresencial",
+     "realizada": "true"
+    },
+    {
+     "codigo": "15153",
+     "titulo": "26ª Reunião Extraordinária Semipresencial",
+     "colegiadoCriador": {
+      "codigo": "1307",
+      "sigla": "CRA",
+      "nome": "Comissão de Agricultura e Reforma Agrária",
+      "siglaCasa": "SF",
+      "codigoTipo": "21",
+      "descricaoTipo": "Comissão Permanente"
+     },
+     "dataInicio": "2026-12-09T14:00:00.000",
+     "situacao": "Realizada",
+     "tipoPresenca": "Semipresencial",
+     "realizada": "true"
+    },
+    {
+     "codigo": "15152",
+     "titulo": "21ª Reunião Extraordinária Semipresencial",
+     "colegiadoCriador": {
+      "codigo": "2429",
+      "sigla": "CSP",
+      "nome": "Comissão de Segurança Pública",
+      "siglaCasa": "SF",
+      "codigoTipo": "21",
+      "descricaoTipo": "Comissão Permanente"
+     },
+     "dataInicio": "2026-12-09T14:00:00.000",
+     "situacao": "Realizada",
+     "tipoPresenca": "Semipresencial",
+     "realizada": "true"
+    }
+   ]
+  }
+ }
+}

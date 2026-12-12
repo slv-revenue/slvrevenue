@@ -34,6 +34,14 @@ class Settings(BaseSettings):
     # Eventos via SerpApi: desligado por padrão (minimização de buscas).
     serpapi_events_enabled: bool = False
 
+    # Agenda do Congresso (dados abertos da Câmara e do Senado, gratuitos). Coletada todo dia.
+    congresso_enabled: bool = True
+    camara_base_url: str = "https://dadosabertos.camara.leg.br/api/v2"
+    senado_base_url: str = "https://legis.senado.leg.br/dadosabertos"
+    legislativo_timeout_s: float = 60.0
+    congresso_dias_atras: int = 7
+    congresso_dias_frente: int = 60
+
     default_timezone: str = "America/Sao_Paulo"
 
 

@@ -14,6 +14,14 @@ export interface Evento {
   fonte?: string;
 }
 
+export interface CongressoDia {
+  semana: "forte" | "normal" | "fraca" | "esvaziada" | "recesso" | "parcial" | "sem_agenda";
+  rotulo: string;
+  explicacao: string;
+  comissoes_dia: number;
+  sessoes_deliberativas_dia: number;
+}
+
 export interface Dia {
   data: string;
   dia_semana: number;
@@ -32,6 +40,7 @@ export interface Dia {
   pickup_7d: number | null;
   pickup_desvio_pct: number | null;
   eventos: Evento[];
+  congresso: CongressoDia | null;
 }
 
 export interface Mes {
@@ -65,6 +74,7 @@ export interface DetalheDia {
   pickup: { pickup: number | null; padrao: number | null; desvio_pct: number | null; vendidos: number | null;
             disponiveis: number | null; amostras: number } | null;
   eventos: Evento[];
+  congresso: CongressoDia | null;
   justificativa: string | null;
   normalizacao: { base: string; cafe_valor: Num; nao_reembolsavel_desconto_pct: number };
 }
