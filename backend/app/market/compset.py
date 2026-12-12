@@ -85,6 +85,7 @@ class LinhaConcorrente:
     alerta: str | None  # promo_pontual | atipico_proprio_nivel | atipico_compset (continua na média)
     coleta_dia: date | None
     peso_efetivo: float = 0.0
+    origem: str | None = None  # canal | fator | menor_preco (com city.canal_compset)
 
 
 @dataclass
@@ -123,7 +124,8 @@ def calcular(s: Session, hotel: Hotel, inicio: date, fim: date, ate: date) -> di
                 linhas.append(LinhaConcorrente(cid, c.nome, w, fat, None, None, "sem_dado", None, None))
                 continue
             linhas.append(LinhaConcorrente(cid, c.nome, w, fat, sn.preco_bruto, sn.preco_norm,
-                                           sn.status_disponibilidade, sn.excluded_reason, sn.coleta_dia))
+                                           sn.status_disponibilidade, sn.excluded_reason, sn.coleta_dia,
+                                           origem=sn.origem_preco))
         validos = [ln for ln in linhas if ln.status == "ok" and ln.preco_norm is not None]
         idx = {ln.competitor_id: float(ln.preco_norm) / nivel[ln.competitor_id]
                for ln in validos if nivel.get(ln.competitor_id)}

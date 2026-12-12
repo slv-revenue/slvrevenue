@@ -36,6 +36,10 @@ class Settings(BaseSettings):
     # 1 busca por data. Quantas datas por dia e até quantos dias à frente (rodízio).
     canal_proprio_datas_dia: int = 7
     canal_proprio_horizonte: int = 14
+    # preço de um site para os concorrentes (city.canal_compset): datas por concorrente por dia,
+    # em rodízio nos próximos N dias; nas demais datas, menor preço × fator aprendido
+    canal_compset_datas_dia: int = 5
+    canal_compset_horizonte: int = 14
 
     # Eventos via SerpApi: desligado por padrão (minimização de buscas).
     serpapi_events_enabled: bool = False

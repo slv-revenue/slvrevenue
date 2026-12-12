@@ -118,10 +118,12 @@ def dia(s: Session, hotel: Hotel, d: date, hoje: date) -> dict:
         },
         "compset_media_ponderada": c.media_ponderada, "compset_mediana": c.mediana,
         "compset_indisponivel_pct": c.peso_indisponivel_pct, "compset_alertas": c.alertas,
+        "canal_compset": city.canal_compset,
         "concorrentes": sorted([{
             "competitor_id": ln.competitor_id, "nome": ln.nome, "preco_bruto": ln.preco_bruto,
             "preco_normalizado": ln.preco_norm, "status": ln.status, "alerta": ln.alerta,
             "peso_efetivo": round(ln.peso_efetivo, 4), "fatores_peso": ln.fatores, "coleta_dia": ln.coleta_dia,
+            "origem_preco": ln.origem,
         } for ln in c.linhas], key=lambda x: (x["preco_normalizado"] is None, x["preco_normalizado"] or 0)),
         "pickup": p.__dict__ if p else None,
         "eventos": [{"nome": e.nome, "categoria": e.categoria, "impacto_ocup_pct": e.impacto_ocup_pct, "fonte": e.fonte}
