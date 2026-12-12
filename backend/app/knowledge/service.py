@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.knowledge.questionnaire import PERGUNTAS_POR_ID
@@ -14,6 +14,27 @@ from app.models import City, Hotel, KnowledgeAnswer
 
 class RespostaInvalida(ValueError):
     pass
+
+
+# Situação de cada resposta. "validar" e "estimado" são rascunhos: o motor (etapa 2) deve
+# tratá-las como provisórias (só sugerir, nunca aplicar com base nelas sem revisão).
+STATUS = ("confirmada", "validar", "estimado")
+STATUS_PADRAO = "confirmada"
+
+
+def _validar_meta(pergunta_id: str, meta: dict | None) -> dict:
+    meta = dict(meta or {})
+    extras = set(meta) - {"status", "observacao", "fonte"}
+    if extras:
+        raise RespostaInvalida(f"{pergunta_id}: metadados desconhecidos {sorted(extras)}; use status, observacao, fonte")
+    status = meta.get("status", STATUS_PADRAO)
+    if status not in STATUS:
+        raise RespostaInvalida(f"{pergunta_id}: status válidos: {', '.join(STATUS)}")
+    meta["status"] = status
+    for k in ("observacao", "fonte"):
+        if k in meta and not isinstance(meta[k], str):
+            raise RespostaInvalida(f"{pergunta_id}: {k} deve ser texto")
+    return {k: v for k, v in meta.items() if v not in (None, "")}
 
 
 def _validar(pergunta_id: str, valor: Any) -> None:
@@ -41,22 +62,37 @@ def _validar(pergunta_id: str, valor: Any) -> None:
 
 
 def gravar(s: Session, respostas: dict[str, Any], *, user_id: uuid.UUID | None,
-           city: City | None = None, hotel: Hotel | None = None) -> list[KnowledgeAnswer]:
+           city: City | None = None, hotel: Hotel | None = None,
+           meta: dict[str, dict] | None = None, pular_iguais: bool = False) -> list[KnowledgeAnswer]:
+    """Grava uma nova versão de cada resposta.
+
+    `meta[pergunta_id]` aceita status (confirmada/validar/estimado), observacao e fonte.
+    Com `pular_iguais`, não cria versão nova quando a vigente já é idêntica (cargas repetidas).
+    """
     if (city is None) == (hotel is None):
         raise RespostaInvalida("informe a cidade (parte especialista) OU o hotel (parte dono)")
     escopo = "mercado" if city else "hotel"
     parte = "especialista" if city else "dono"
+    meta = meta or {}
+    desconhecidas = set(meta) - set(respostas)
+    if desconhecidas:
+        raise RespostaInvalida(f"metadados sem resposta: {sorted(desconhecidas)}")
     out = []
     for pid, valor in respostas.items():
         _validar(pid, valor)
+        m = _validar_meta(pid, meta.get(pid))
         if PERGUNTAS_POR_ID[pid].parte != parte:
             raise RespostaInvalida(f"{pid} pertence à parte '{PERGUNTAS_POR_ID[pid].parte}'")
+        resposta = {"valor": valor, **m}
         filtro = (KnowledgeAnswer.city_id == city.id) if city else (KnowledgeAnswer.hotel_id == hotel.id)
-        v = s.scalar(select(func.coalesce(func.max(KnowledgeAnswer.versao), 0))
-                     .where(filtro, KnowledgeAnswer.pergunta_id == pid)) + 1
+        atual = s.scalars(select(KnowledgeAnswer).where(filtro, KnowledgeAnswer.pergunta_id == pid)
+                          .order_by(KnowledgeAnswer.versao.desc()).limit(1)).first()
+        if pular_iguais and atual is not None and atual.resposta == resposta:
+            continue
+        v = (atual.versao if atual else 0) + 1
         ka = KnowledgeAnswer(tenant_id=hotel.tenant_id if hotel else None, escopo=escopo,
                              city_id=city.id if city else None, hotel_id=hotel.id if hotel else None,
-                             pergunta_id=pid, resposta={"valor": valor}, versao=v, respondido_por=user_id)
+                             pergunta_id=pid, resposta=resposta, versao=v, respondido_por=user_id)
         s.add(ka)
         out.append(ka)
     s.flush()
@@ -76,5 +112,8 @@ def vigentes(s: Session, *, city_id: uuid.UUID | None = None, hotel_id: uuid.UUI
     for r in rows:
         if r.pergunta_id not in out or r.versao > out[r.pergunta_id].versao:
             out[r.pergunta_id] = r
-    return {pid: {"valor": r.resposta["valor"], "versao": r.versao, "respondido_em": r.respondido_em,
-                  "escopo": r.escopo} for pid, r in out.items()}
+    return {pid: {"valor": r.resposta["valor"], "status": r.resposta.get("status", STATUS_PADRAO),
+                  "observacao": r.resposta.get("observacao"), "fonte": r.resposta.get("fonte"),
+                  "versao": r.versao, "respondido_em": r.respondido_em, "escopo": r.escopo}
+            for pid, r in out.items()}
+

@@ -28,6 +28,8 @@ class RespostasIn(BaseModel):
     city_id: uuid.UUID | None = None
     hotel_id: uuid.UUID | None = None
     respostas: dict[str, Any]
+    # opcional, por pergunta: {"status": "confirmada|validar|estimado", "observacao": "...", "fonte": "..."}
+    meta: dict[str, dict] = {}
 
 
 @router.put("/answers")
@@ -42,11 +44,12 @@ def responder(body: RespostasIn, u: Usuario = Depends(usuario_atual), s: Session
     if body.hotel_id:
         hotel = hotel_ou_404(s, body.hotel_id)
     try:
-        gravadas = service.gravar(s, body.respostas, user_id=u.id, city=city, hotel=hotel)
+        gravadas = service.gravar(s, body.respostas, user_id=u.id, city=city, hotel=hotel, meta=body.meta)
     except service.RespostaInvalida as e:
         raise HTTPException(422, str(e)) from e
     auditar(s, u, "responder_questionario", "knowledge", str(body.hotel_id or body.city_id),
-            depois={"perguntas": list(body.respostas)}, tenant_id=hotel.tenant_id if hotel else None)
+            depois={"perguntas": list(body.respostas),
+                    "status": {p: (body.meta.get(p) or {}).get("status", service.STATUS_PADRAO) for p in body.respostas}}, tenant_id=hotel.tenant_id if hotel else None)
     return {"gravadas": [{"pergunta_id": g.pergunta_id, "versao": g.versao} for g in gravadas]}
 
 
