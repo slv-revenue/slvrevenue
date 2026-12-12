@@ -49,7 +49,6 @@ fila de jobs com rotina diária e calendário comparativo. 29 testes passando.
    em `backend/tests/fixtures/serpapi/` e cobrir com teste.
 2. **Questionário ainda sem respostas.** A Parte 1 (especialista) é pré-requisito da etapa 2.
 3. **Preços de SerpApi/WhatsApp** vieram de fontes de terceiros; confirmar antes de contratar.
-4. Repositório ainda não estava no GitHub quando este arquivo foi escrito.
 
 ## Próximo passo: etapa 2
 
@@ -76,6 +75,11 @@ existem no calendário. Detalhes em `docs/proposta.md` §1.6–1.7 e §3.
   `DistributionTarget`). Parser separado da requisição, para permitir reprocessar o bruto.
 - Datas "de hoje" usam `hoje_local()` (fuso `America/Sao_Paulo`), não `date.today()`.
 - Código, nomes e mensagens em português, como no restante do projeto.
+
+## Repositório
+
+`github.com/slv-revenue/slvrevenue` (organização slv-revenue). Trabalhe em branches e abra
+pull request para a `main`.
 
 ## Rodar e testar
 
