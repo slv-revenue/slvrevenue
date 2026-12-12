@@ -155,9 +155,9 @@ def test_recesso_vale_dia_a_dia():
 
 
 def test_calendario_e_api_mostram_congresso(cenario, client):
-    from app.jobs.routine import hoje_local
-    hoje = hoje_local()
-    seg = congresso.segunda(hoje) - timedelta(days=7)
+    # Semana fixa no passado, fora do recesso: o teste não depende da data em que roda
+    # (com "semana passada" ele falhava de 23/12 a 1º/02 e na segunda quinzena de julho).
+    seg = date(2026, 11, 9)
     with sys_session() as s:
         _semana(s, seg, 50, 4, seg - timedelta(days=7), "z")
     dono = criar_usuario(Role.owner, cenario["tenant_id"])
@@ -169,3 +169,26 @@ def test_calendario_e_api_mostram_congresso(cenario, client):
     r = client.get("/congresso/semanas", params={"de": seg.isoformat(), "ate": seg.isoformat()},
                    headers={"Authorization": f"Bearer {dono}"})
     assert r.status_code == 200 and r.json()[0]["status"] == "forte"
+
+
+def test_resposta_que_nao_e_json_vira_falha_sem_derrubar_a_coleta():
+    """Página de manutenção em HTML com status 200: registra a falha e segue para os outros serviços."""
+    def responder(req: httpx.Request) -> httpx.Response:
+        if "/comissao/agenda/" in req.url.path:
+            return httpx.Response(200, text="<html>Em manutenção</html>")
+        return httpx.Response(200, json=_fx("camara_eventos" if "camara" in req.url.host else "senado_plenario"))
+    client = httpx.Client(transport=httpx.MockTransport(responder))
+    with sys_session() as s:
+        r = congresso.coletar(s, date(2026, 12, 1), date(2026, 12, 31), date(2026, 12, 1), client=client)
+    assert r["respostas"] == 3 and r["falhas"] == 1 and r["itens"] > 0
+    assert "não é JSON" in r["falhas_detalhe"][0]
+
+
+def test_textos_longos_sao_cortados_ao_tamanho_das_colunas():
+    p = _fx("senado_comissoes")
+    p["AgendaReuniao"]["reunioes"]["reuniao"][0]["situacao"] = "S" * 200
+    p["AgendaReuniao"]["reunioes"]["reuniao"][0]["colegiadoCriador"]["sigla"] = "X" * 80
+    item = senado.parse_comissoes(p)[0]
+    assert len(item.situacao) == 60 and len(item.orgao) == 40
+    with sys_session() as s:
+        assert congresso.gravar_itens(s, [item], None, date(2026, 12, 1)) == 1

@@ -38,7 +38,12 @@ def buscar_eventos(client: httpx.Client, base_url: str, de: date, ate: date) -> 
         if r.status_code != 200:
             out.append(RespostaBruta("camara", "eventos", dict(params), "error", r.status_code, None, r.text[:500]))
             return out
-        j = r.json()
+        try:
+            j = r.json()
+        except ValueError:  # página de manutenção em HTML etc.: registra como falha, não derruba a coleta
+            out.append(RespostaBruta("camara", "eventos", dict(params), "error", r.status_code, None,
+                                     f"resposta não é JSON: {r.text[:300]}"))
+            return out
         for e in j.get("dados") or []:
             if isinstance(e.get("descricao"), str):
                 e["descricao"] = e["descricao"][:TAMANHO_DESCRICAO]
@@ -71,9 +76,9 @@ def parse_eventos(payload: dict) -> list[ItemAgenda]:
         situacao = e.get("situacao")
         itens.append(ItemAgenda(
             casa="CD", codigo_externo=str(e["id"]), data=dt.date(), hora=dt.strftime("%H:%M"),
-            categoria=_categoria(tipo), tipo_original=tipo[:120], situacao=situacao,
+            categoria=_categoria(tipo), tipo_original=tipo[:120], situacao=(situacao or None) and situacao[:60],
             cancelada=(situacao or "").startswith("Cancelad"), presencial=None,
-            orgao=(orgaos[0].get("sigla") if orgaos else None),
+            orgao=((orgaos[0].get("sigla") or None) and orgaos[0]["sigla"][:40]) if orgaos else None,
             titulo=((e.get("descricao") or "").split("\n")[0].strip()[:300] or None),
         ))
     return itens

@@ -26,7 +26,11 @@ def _get(client: httpx.Client, url: str, engine: str, params: dict) -> RespostaB
         return RespostaBruta("senado", engine, params, "error", None, None, str(e)[:500])
     if r.status_code != 200:
         return RespostaBruta("senado", engine, params, "error", r.status_code, None, r.text[:500])
-    j = r.json()
+    try:
+        j = r.json()
+    except ValueError:  # página de manutenção em HTML, XML etc.: registra como falha, não derruba a coleta
+        return RespostaBruta("senado", engine, params, "error", r.status_code, None,
+                             f"resposta não é JSON: {r.text[:300]}")
     # Campos longos que não interessam à demanda hoteleira (sem eles a resposta cai de ~2 MB para
     # poucos KB): a lista de oradores do plenário e a pauta completa ("partes") das comissões.
     if engine == "plenario_mes":
@@ -50,6 +54,10 @@ def buscar_comissoes(client: httpx.Client, base_url: str, de: date, ate: date) -
                 {"de": de.isoformat(), "ate": ate.isoformat()})
 
 
+def _curto(v: str | None, n: int) -> str | None:
+    return v.strip()[:n] or None if isinstance(v, str) else None
+
+
 def _nao_realizada(situacao: str | None) -> bool:
     return (situacao or "").strip().lower() in SITUACOES_NAO_REALIZADAS
 
@@ -65,9 +73,9 @@ def parse_plenario(payload: dict) -> list[ItemAgenda]:
         presenca = x.get("DescricaoTipoPresenca")
         itens.append(ItemAgenda(
             casa=(x.get("Casa") or "SF")[:2], codigo_externo=str(x["CodigoSessao"]),
-            data=date.fromisoformat(x["Data"]), hora=(x.get("Hora") or None),
+            data=date.fromisoformat(x["Data"]), hora=(x.get("Hora") or None) and x["Hora"][:5],
             categoria=DELIBERATIVA if deliberativa else NAO_DELIBERATIVA, tipo_original=tipo[:120],
-            situacao=x.get("SituacaoSessao"), cancelada=_nao_realizada(x.get("SituacaoSessao")),
+            situacao=_curto(x.get("SituacaoSessao"), 60), cancelada=_nao_realizada(x.get("SituacaoSessao")),
             presencial=(presenca == "Presencial") if presenca else None, orgao="PLEN",
             titulo=(x.get("Comunicado") or None) and x["Comunicado"][:300],
         ))
@@ -86,8 +94,8 @@ def parse_comissoes(payload: dict) -> list[ItemAgenda]:
         itens.append(ItemAgenda(
             casa=(col.get("siglaCasa") or "SF")[:2], codigo_externo=f"com-{x['codigo']}", data=dt.date(),
             hora=dt.strftime("%H:%M"), categoria=COMISSAO, tipo_original=(x.get("titulo") or "Reunião")[:120],
-            situacao=x.get("situacao"), cancelada=_nao_realizada(x.get("situacao")),
-            presencial=(presenca == "Presencial") if presenca else None, orgao=(col.get("sigla") or None),
+            situacao=_curto(x.get("situacao"), 60), cancelada=_nao_realizada(x.get("situacao")),
+            presencial=(presenca == "Presencial") if presenca else None, orgao=_curto(col.get("sigla"), 40),
             titulo=(col.get("nome") or None) and col["nome"][:300],
         ))
     return itens
