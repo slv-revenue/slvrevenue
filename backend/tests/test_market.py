@@ -231,3 +231,32 @@ def test_rotina_paga_ignora_concorrentes_demo_e_manda_datas(cenario):
     p = cal[0].params
     assert p["start_date"] == HOJE.isoformat()
     assert p["end_date"] == (HOJE + timedelta(days=get_settings().calendar_dias)).isoformat()
+
+
+def test_atipico_contra_o_proprio_nivel_com_poucos_concorrentes(cenario):
+    # data com só 2 concorrentes com preço, um deles a 5× o próprio nível (ex.: S4 a R$ 2.013)
+    toks = _tokens(cenario)
+    alvo = HOJE + timedelta(days=10)
+    src = FakeSource(HOJE, {t: 400 for t in toks}, override={(toks[1], alvo): 2000},
+                     esgotadas={t: {alvo} for t in toks[2:]})
+    with sys_session() as s:
+        collection.executar(s, src, collection.planejar_rotina(s, get_settings(), "fake", cenario["city_id"], HOJE))
+        normalization.normalizar_dia(s, cenario["city_id"], HOJE)
+        h = s.get(Hotel, cenario["hotel_id"])
+        dia = compset.calcular(s, h, alvo, alvo, HOJE)[alvo]
+    exc = {ln.nome: ln.excluido for ln in dia.linhas}
+    assert exc["Concorrente 1"] == "atipico_proprio_nivel"
+    assert dia.n_validos == 1 and dia.media_ponderada < Decimal("600")
+
+
+def test_mad_com_piso_nao_exclui_variacao_pequena(cenario):
+    # 4 concorrentes quase idênticos ao próprio nível; um 8% acima não é atípico (antes: MAD ~0)
+    toks = _tokens(cenario)[:4]
+    alvo = HOJE + timedelta(days=10)
+    src = FakeSource(HOJE, {t: 400 for t in _tokens(cenario)}, override={(toks[2], alvo): 432})
+    with sys_session() as s:
+        collection.executar(s, src, collection.planejar_rotina(s, get_settings(), "fake", cenario["city_id"], HOJE))
+        normalization.normalizar_dia(s, cenario["city_id"], HOJE)
+        h = s.get(Hotel, cenario["hotel_id"])
+        dia = compset.calcular(s, h, alvo, alvo, HOJE)[alvo]
+    assert not any(ln.excluido for ln in dia.linhas)

@@ -30,8 +30,9 @@ Documentos: `docs/proposta.md` (arquitetura, custos e plano) e `docs/questionari
 Na primeira vez o script instala tudo, cria o banco, pede seu e-mail e nome (usuário de
 supervisão), gera o hotel demo de Brasília e grava os tokens de acesso em
 `tokens-locais.txt` (fora do Git). Nas próximas vezes ele só liga o sistema. O navegador abre
-em http://localhost:5173; cole o token no campo de acesso. Duas janelas ficam abertas (API e
-tela): feche-as e rode `parar.bat` para desligar o banco.
+em http://localhost:5173; cole o token no campo de acesso. Três janelas ficam abertas (API,
+tela e rotina diária, que coleta as tarifas às 03:00 ou ao abrir, se já passou desse horário):
+feche-as e rode `parar.bat` para desligar o banco.
 
 ## Como rodar
 
