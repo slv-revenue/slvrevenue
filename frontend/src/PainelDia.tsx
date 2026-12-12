@@ -14,19 +14,32 @@ const ALERTA: Record<string, string> = {
   atipico_compset: "⚠ fora do padrão dos concorrentes",
 };
 
-export function PainelDia({ cli, hotelId, data, onFechar }: {
-  cli: ReturnType<typeof api>; hotelId: string; data: string; onFechar: () => void;
+export function PainelDia({ cli, hotelId, data, onFechar, onAlterado }: {
+  cli: ReturnType<typeof api>; hotelId: string; data: string; onFechar: () => void; onAlterado?: () => void;
 }) {
   const [det, setDet] = useState<DetalheDia | null>(null);
   const [curva, setCurva] = useState<CurvaPonto[]>([]);
   const [erro, setErro] = useState<string | null>(null);
 
+  const [versao, setVersao] = useState(0);
+
+  async function escolherCanal(canal: string | null) {
+    try {
+      await cli.escolherCanal(hotelId, canal);
+      setVersao((v) => v + 1);
+      onAlterado?.();
+    } catch (e) {
+      setErro(String((e as Error).message));
+    }
+  }
+
+  useEffect(() => setDet(null), [hotelId, data]);
+
   useEffect(() => {
-    setDet(null);
     setErro(null);
     cli.day(hotelId, data).then(setDet).catch((e) => setErro(String(e.message)));
     cli.history(hotelId, data).then((h) => setCurva(h.curva_compset)).catch(() => setCurva([]));
-  }, [cli, hotelId, data]);
+  }, [cli, hotelId, data, versao]);
 
   const titulo = new Date(`${data}T12:00`).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
 
@@ -48,7 +61,7 @@ export function PainelDia({ cli, hotelId, data, onFechar }: {
                  extra={det.pickup?.desvio_pct != null ? `${pct(det.pickup.desvio_pct)} vs. padrão (${det.pickup.padrao})` : undefined} />
           </div>
 
-          <MinhaTarifa det={det} />
+          <MinhaTarifa det={det} onEscolher={escolherCanal} />
 
           {det.eventos.length > 0 && (
             <div className="bloco">
@@ -114,11 +127,15 @@ export function PainelDia({ cli, hotelId, data, onFechar }: {
 const STATUS_PUBLICA: Record<string, string> = {
   ausente: "não apareceu no Google para esta data",
   esgotado_confirmado: "sem disponibilidade no Google",
+  sem_site: "o site não apareceu no Google para esta data",
+  sem_coleta: "data ainda sem busca por site (rodízio diário)",
 };
 
-function MinhaTarifa({ det }: { det: DetalheDia }) {
+function MinhaTarifa({ det, onEscolher }: { det: DetalheDia; onEscolher: (canal: string | null) => void }) {
   const f = det.fontes_minha_tarifa;
   const pub = f.publica;
+  const sites = pub?.sites ?? [];
+  const escolhido = f.canal_selecionado;
   return (
     <div className="bloco">
       <h3>De onde vem minha tarifa</h3>
@@ -140,14 +157,48 @@ function MinhaTarifa({ det }: { det: DetalheDia }) {
           </tr>
         </tbody>
       </table>
+      {f.propriedade_mercado_vinculada && (
+        <>
+          <h4>Preço de cada site no Google</h4>
+          {sites.length === 0 ? (
+            <p className="nota">{pub?.status === "sem_coleta" || !pub ? "Esta data ainda não teve busca por site." : "Nenhum site com preço nesta busca."}</p>
+          ) : (
+            <table>
+              <thead><tr><th>Site</th><th>Preço</th><th>Base mercado</th><th></th></tr></thead>
+              <tbody>
+                {sites.map((x) => {
+                  const atual = !!escolhido && x.canal.toLowerCase().startsWith(escolhido.toLowerCase());
+                  return (
+                    <tr key={x.canal} className={atual ? "escolhido" : ""}>
+                      <td>{x.canal}{x.oficial && <small> · oficial</small>}
+                        {x.reembolsavel === false && <small> · não reembolsável</small>}
+                        {x.inclui_cafe === true && <small> · com café</small>}</td>
+                      <td>{brl(x.preco)}</td>
+                      <td>{brl(x.preco_base_mercado)}</td>
+                      <td>{atual ? <small>minha tarifa</small>
+                        : <button className="link" onClick={() => onEscolher(x.canal)}>usar este</button>}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+          {pub?.menor_google && (
+            <p className="nota">Menor preço do Google nesta data: {brl(pub.menor_google.preco)}{" "}
+              {escolhido ? <button className="link" onClick={() => onEscolher(null)}>usar o menor preço</button>
+                         : <small>(em uso como minha tarifa)</small>}</p>
+          )}
+        </>
+      )}
       {f.publica_vs_cm_pct !== null && (
         <p className="nota">O que o hóspede vê no Google está{" "}
           {f.publica_vs_cm_pct === 0 ? "igual à" : `${pct(Math.abs(f.publica_vs_cm_pct), false)} ${f.publica_vs_cm_pct > 0 ? "acima da" : "abaixo da"}`}{" "}
           tarifa do {f.channel_manager?.fonte.tipo === "csv" ? "CSV" : "channel manager"} (na base do mercado).</p>
       )}
       <p className="nota">A comparação com o compset usa {det.minha_tarifa_fonte?.rotulo ?? "a tarifa do hotel"}.
-        A tarifa pública é a menor que o Google mostra para o hotel (pode ser de uma OTA). Ocupação e pickup
-        continuam vindo das reservas (channel manager ou CSV).</p>
+        {escolhido ? ` A tarifa pública usa o preço de ${escolhido} no Google, buscado em poucas datas por dia.`
+                   : " A tarifa pública é o menor preço que o Google mostra para o hotel, de qualquer site."}
+        {" "}Ocupação e pickup continuam vindo das reservas (channel manager ou CSV).</p>
     </div>
   );
 }

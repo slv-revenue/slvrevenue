@@ -90,7 +90,15 @@ Como o calendário usa cada fonte:
 - **Google Hotels** entra quando não há tarifa do CM/CSV para a data. Quando há as duas, o detalhe do dia mostra
   a diferença (paridade: o que o hóspede vê vs. o que está no CM).
 - Cada preço traz a fonte e quando foi coletado ou lido (`minha_tarifa_fonte` na API; sigla G, CSV ou CM na tela).
-- A tarifa pública é a **menor** que o Google mostra para o hotel, e pode ser de uma OTA (o calendário não diz qual).
+- **Preço de um site (padrão: Booking.com).** A busca de calendário só traz o menor preço do dia, sem dizer de
+  qual site. O preço por site vem da busca de detalhe, 1 busca por data: a rotina busca
+  `RM_CANAL_PROPRIO_DATAS_DIA` datas por dia (padrão 7) em rodízio nos próximos `RM_CANAL_PROPRIO_HORIZONTE`
+  dias (padrão 14), sempre as há mais tempo sem busca. Cada data é atualizada a cada ~2 dias; além de 14 dias
+  não há preço do site. O site é escolhido por hotel (`hotel.canal_tarifa_publica`), na tela ("usar este" no
+  detalhe do dia) ou em `PUT /hotels/{id}/public-rate/channel` (`{"canal": null}` volta ao menor preço do
+  Google). O detalhe do dia mostra o preço de cada site e o menor preço do Google para conferência.
+- O Google mostra o preço da Booking sem descontos de login (Genius) ou de aplicativo; pode diferir do que
+  aparece no site da Booking com a conta logada.
 - **Ocupação e pickup continuam dependendo das reservas** (CM ou CSV): a busca pública mostra preço, não vendas.
 - O próprio hotel nunca entra na média do próprio compset e não gera buscas de confirmação de "esgotado".
 
@@ -100,12 +108,13 @@ Como o calendário usa cada fonte:
 |---|---|---|
 | Calendário | 1 por concorrente por dia (uma busca cobre o horizonte inteiro) | ~750 |
 | Tarifa pública do próprio hotel | 1 por hotel cliente por dia (se ligada) | ~30 por hotel |
+| Preço por site do próprio hotel (Booking) | 7 datas por dia em rodízio nos próximos 14 dias | ~210 por hotel |
 | Calibração | 1 concorrente por dia, 2 datas (cada um é recalibrado ~1×/mês) | ~60 |
 | Confirmação de esgotado | só quando um concorrente some do calendário (até ~4/dia) | 30–120 |
 | Eventos (opcional) | 3 consultas semanais | ~13 |
-| **Total** | | **~850–950** (+30 por hotel com tarifa pública) |
+| **Total** | | **~850–950** (+240 por hotel com tarifa pública e preço por site) |
 
-Cabe no plano de 1.000 buscas. Se a projeção estourar, o planejador coleta os concorrentes não principais a cada 2, 3 ou 7 dias e mostra quem foi adiado. O consumo e a projeção ficam em `GET /usage/searches`.
+Sem o preço por site, cabe no plano de 1.000 buscas. Com ele (1 hotel e ~25 concorrentes), a conta passa de 1.000: o planejador reserva no ritmo diário os concorrentes principais, depois as datas por site (cortando as que não couberem) e espaça os concorrentes não principais; para não espaçar, aumente o plano ou reduza `RM_CANAL_PROPRIO_DATAS_DIA`. Se a projeção estourar, o planejador coleta os concorrentes não principais a cada 2, 3 ou 7 dias e mostra quem foi adiado. O consumo e a projeção ficam em `GET /usage/searches`.
 
 ## Agenda do Congresso (Brasília)
 

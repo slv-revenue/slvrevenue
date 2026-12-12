@@ -4,10 +4,11 @@ Há duas origens possíveis para "minha tarifa":
 
 1. **Channel manager / CSV** (`hotel_rate`): a tarifa de referência que o hotel publica
    (quarto base, tarifa dinâmica). É a fonte oficial e a que o motor vai alterar na etapa 2.
-2. **Tarifa pública** (`rate_snapshot` da `hotel.propriedade_mercado_id`): a menor tarifa
-   que o Google Hotels mostra para o hotel, coletada na mesma busca diária do compset e
-   normalizada na mesma base do mercado. Não depende de integração e serve para conferir
-   paridade (o que o hóspede vê vs. o que está no channel manager).
+2. **Tarifa pública** (`hotel.propriedade_mercado_id` no Google Hotels). Por padrão vale o
+   preço de **um site** (`hotel.canal_tarifa_publica`, padrão Booking.com), que vem da busca
+   de detalhe em rodízio (poucas datas por dia). Sem canal escolhido, vale o menor preço do
+   Google, da busca diária de calendário do compset. Tudo levado à base do mercado. Não
+   depende de integração e serve para conferir paridade (o hóspede vê vs. channel manager).
 
 Quando há as duas, a posição no calendário usa a do channel manager/CSV; sem ela, usa a
 pública. Pickup e ocupação continuam dependendo de reservas (CM ou CSV): a busca pública
@@ -16,7 +17,7 @@ mostra preço, não vendas.
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import func, select
@@ -24,7 +25,7 @@ from sqlalchemy.orm import Session
 
 from app.integrations.rates.base import Engine
 from app.market.normalization import ultima_visao
-from app.models import CompetitorProperty, Hotel, HotelRate, RatePlan, RawFetch, RoomType
+from app.models import City, CompetitorProperty, Hotel, HotelRate, RatePlan, RateObservation, RawFetch, RoomType
 
 ROTULO_PROVEDOR = {
     "serpapi": "Google Hotels (via SerpApi)",
@@ -62,31 +63,132 @@ def tarifas_cm(s: Session, hotel: Hotel, inicio: date, fim: date) -> dict[date, 
             for d, p, f, em in rows}
 
 
+JANELA_DETALHE = 30  # dias: preço por site mais antigo que isso não vale mais
+
+
+def _canal_igual(escolhido: str | None, canal: str | None) -> bool:
+    if not escolhido or not canal:
+        return False
+    a, b = escolhido.strip().casefold(), canal.strip().casefold()
+    return a == b or b.startswith(a)
+
+
+def normalizar_oferta(preco: Decimal, inclui_cafe: bool | None, reembolsavel: bool | None,
+                      prop: CompetitorProperty, city: City) -> Decimal:
+    """Leva o preço de um site à base do mercado. Sem a informação na oferta, usa o cadastro do hotel."""
+    cafe = inclui_cafe if inclui_cafe is not None else prop.menor_tarifa_inclui_cafe
+    reemb = reembolsavel if reembolsavel is not None else prop.menor_tarifa_reembolsavel
+    p = Decimal(preco)
+    if cafe is False:
+        p += Decimal(city.cafe_valor)
+    if reemb is False:
+        p = p / (Decimal("1") - Decimal(str(city.nao_reembolsavel_desconto_pct)) / 100)
+    return (p * Decimal(str(prop.fator_normalizacao))).quantize(Decimal("0.01"))
+
+
+def precos_por_site(s: Session, hotel: Hotel, inicio: date, fim: date, ate: date) -> dict[date, dict]:
+    """Preço de cada site (busca de detalhe mais recente por data). {data: {coleta_dia, em, sites}}."""
+    pid = hotel.propriedade_mercado_id
+    if pid is None:
+        return {}
+    prop = s.get(CompetitorProperty, pid)
+    city = s.get(City, hotel.city_id)
+    obs = s.scalars(
+        select(RateObservation)
+        .where(RateObservation.competitor_id == pid, RateObservation.fonte == "detail",
+               RateObservation.stay_date.between(inicio, fim), RateObservation.coleta_dia <= ate,
+               RateObservation.coleta_dia >= ate - timedelta(days=JANELA_DETALHE))
+    ).all()
+    # buscas de detalhe sem nenhuma oferta (hotel sem disponibilidade no Google)
+    vazias = s.execute(select(RawFetch.params, RawFetch.coleta_dia, RawFetch.coletado_em).where(
+        RawFetch.competitor_id == pid, RawFetch.engine == Engine.DETAIL, RawFetch.status.in_(("ok", "empty")),
+        RawFetch.coleta_dia <= ate, RawFetch.coleta_dia >= ate - timedelta(days=JANELA_DETALHE))).all()
+    ultima: dict[date, tuple[date, datetime]] = {}
+    for params, coleta, em in vazias:
+        try:
+            d = date.fromisoformat(params["check_in_date"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if inicio <= d <= fim and (d not in ultima or (coleta, em) > ultima[d]):
+            ultima[d] = (coleta, em)
+    out: dict[date, dict] = {d: {"coleta_dia": c, "em": em, "sites": {}} for d, (c, em) in ultima.items()}
+    for o in obs:
+        atual = out.get(o.stay_date)
+        if atual is None or o.coleta_dia != atual["coleta_dia"]:
+            continue  # só a busca mais recente da data
+        canal = o.canal or "Google Hotels"
+        site = {"canal": canal, "preco": o.preco, "quarto": o.quarto_desc, "inclui_cafe": o.inclui_cafe,
+                "reembolsavel": o.reembolsavel, "oficial": bool(o.oficial),
+                "preco_base_mercado": normalizar_oferta(o.preco, o.inclui_cafe, o.reembolsavel, prop, city)}
+        if canal not in atual["sites"] or o.preco < atual["sites"][canal]["preco"]:
+            atual["sites"][canal] = site
+    for v in out.values():
+        v["sites"] = sorted(v["sites"].values(), key=lambda x: x["preco"])
+    return out
+
+
 def tarifas_publicas(s: Session, hotel: Hotel, inicio: date, fim: date, ate: date) -> dict[date, dict]:
-    """Última tarifa pública coletada do próprio hotel por data (sem nenhuma busca nova)."""
+    """Tarifa pública do próprio hotel por data (sem nenhuma busca nova).
+
+    Com `hotel.canal_tarifa_publica` (padrão Booking.com), vale o preço desse site na busca de
+    detalhe mais recente; sem preço do site para a data, `preco` fica vazio e `status` explica.
+    Com o canal vazio, vale o menor preço do Google (calendário). Em todos os casos o menor preço
+    do Google e a lista de sites vão junto, para conferência.
+    """
     pid = hotel.propriedade_mercado_id
     if pid is None:
         return {}
     snaps = ultima_visao(s, [pid], (inicio, fim), ate)
-    if not snaps:
-        return {}
+    por_site = precos_por_site(s, hotel, inicio, fim, ate)
     coletas = {sn.coleta_dia for sn in snaps.values()}
     fetches: dict[date, tuple[str, datetime]] = {
         dia: (prov, em) for dia, prov, em in s.execute(
             select(RawFetch.coleta_dia, func.min(RawFetch.provider), func.max(RawFetch.coletado_em))
             .where(RawFetch.competitor_id == pid, RawFetch.engine == Engine.CALENDAR,
-                   RawFetch.coleta_dia.in_(list(coletas)), RawFetch.status.in_(("ok", "empty")))
+                   RawFetch.coleta_dia.in_(list(coletas) or [date.min]), RawFetch.status.in_(("ok", "empty")))
             .group_by(RawFetch.coleta_dia)).all()
     }
+    canal = hotel.canal_tarifa_publica
     out: dict[date, dict] = {}
-    for (_, d), sn in snaps.items():
-        prov, em = fetches.get(sn.coleta_dia, (None, None))
-        out[d] = {
-            "preco": sn.preco_bruto, "preco_base_mercado": sn.preco_norm, "status": sn.status_disponibilidade,
-            "tipo": "google_hotels", "fonte": prov, "rotulo": ROTULO_PROVEDOR.get(prov or "", "Google Hotels"),
-            "coleta_dia": sn.coleta_dia, "em": em,
-        }
+    for d in sorted({d for _, d in snaps} | set(por_site)):
+        sn = snaps.get((pid, d))
+        menor = None
+        if sn is not None:
+            prov, em = fetches.get(sn.coleta_dia, (None, None))
+            menor = {"preco": sn.preco_bruto, "preco_base_mercado": sn.preco_norm, "status": sn.status_disponibilidade,
+                     "tipo": "google_hotels", "fonte": prov, "canal": None,
+                     "rotulo": "Menor preço no " + ROTULO_PROVEDOR.get(prov or "", "Google Hotels"),
+                     "coleta_dia": sn.coleta_dia, "em": em}
+        det = por_site.get(d)
+        sites = det["sites"] if det else []
+        if not canal:
+            if menor is None:
+                continue
+            item = dict(menor)
+        else:
+            escolhido = next((x for x in sites if _canal_igual(canal, x["canal"])), None)
+            base = {"tipo": "google_hotels", "fonte": "google_hotels", "canal": canal,
+                    "rotulo": f"{canal} (via Google Hotels)",
+                    "coleta_dia": det["coleta_dia"] if det else None, "em": det["em"] if det else None}
+            if escolhido is not None:
+                item = {**base, "preco": escolhido["preco"], "preco_base_mercado": escolhido["preco_base_mercado"],
+                        "status": "ok"}
+            else:
+                # sem_coleta: a data ainda não entrou no rodízio; sem_site: o site não apareceu na busca
+                item = {**base, "preco": None, "preco_base_mercado": None,
+                        "status": "sem_site" if det else "sem_coleta"}
+        item["menor_google"] = menor
+        item["sites"] = sites
+        out[d] = item
     return out
+
+
+def canais_vistos(s: Session, hotel: Hotel, hoje: date) -> list[str]:
+    if hotel.propriedade_mercado_id is None:
+        return []
+    return sorted(c for c in s.scalars(select(RateObservation.canal).distinct().where(
+        RateObservation.competitor_id == hotel.propriedade_mercado_id, RateObservation.fonte == "detail",
+        RateObservation.canal.is_not(None), RateObservation.coleta_dia >= hoje - timedelta(days=JANELA_DETALHE))))
 
 
 def diferenca_pct(a: Decimal | None, b: Decimal | None) -> float | None:

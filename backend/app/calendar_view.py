@@ -33,11 +33,17 @@ def _fonte(t: dict) -> dict:
     return {"tipo": t["tipo"], "rotulo": t["rotulo"], "em": t["em"], "coleta_dia": t.get("coleta_dia")}
 
 
-def _publica(pub: dict | None) -> dict | None:
+def _publica(pub: dict | None, completo: bool = False) -> dict | None:
     if pub is None:
         return None
-    return {"preco": pub["preco"], "preco_base_mercado": pub["preco_base_mercado"], "status": pub["status"],
-            "fonte": _fonte(pub)}
+    out = {"preco": pub["preco"], "preco_base_mercado": pub["preco_base_mercado"], "status": pub["status"],
+           "canal": pub.get("canal"), "fonte": _fonte(pub)}
+    if completo:  # detalhe do dia: o menor preço do Google e o preço de cada site
+        mg = pub.get("menor_google")
+        out["menor_google"] = ({"preco": mg["preco"], "preco_base_mercado": mg["preco_base_mercado"],
+                                "status": mg["status"], "fonte": _fonte(mg)} if mg else None)
+        out["sites"] = pub.get("sites", [])
+    return out
 
 
 def _otb_atual(s: Session, hotel: Hotel, inicio: date, fim: date, hoje: date) -> dict[date, DailyOTB]:
@@ -105,8 +111,9 @@ def dia(s: Session, hotel: Hotel, d: date, hoje: date) -> dict:
         "fontes_minha_tarifa": {
             "channel_manager": ({"preco": cm["preco"], "preco_base_mercado": compset.preco_hotel_na_base(
                 cm["preco"], hotel, city), "fonte": _fonte(cm)} if cm else None),
-            "publica": _publica(pub),
+            "publica": _publica(pub, completo=True),
             "publica_vs_cm_pct": m["publica_vs_cm_pct"],
+            "canal_selecionado": hotel.canal_tarifa_publica,
             "propriedade_mercado_vinculada": hotel.propriedade_mercado_id is not None,
         },
         "compset_media_ponderada": c.media_ponderada, "compset_mediana": c.mediana,

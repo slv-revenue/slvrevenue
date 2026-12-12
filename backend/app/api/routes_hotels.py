@@ -61,7 +61,8 @@ def _hotel_dict(h: Hotel) -> dict:
     return {"id": h.id, "tenant_id": h.tenant_id, "nome": h.nome, "city_id": h.city_id, "quartos": h.quartos,
             "categoria": h.categoria, "nota": h.nota, "autonomia": h.autonomia, "demand_source": h.demand_source,
             "tolerancia_calendario_pct": h.tolerancia_calendario_pct, "ref_inclui_cafe": h.ref_inclui_cafe,
-            "ref_reembolsavel": h.ref_reembolsavel, "propriedade_mercado_id": h.propriedade_mercado_id}
+            "ref_reembolsavel": h.ref_reembolsavel, "propriedade_mercado_id": h.propriedade_mercado_id,
+            "canal_tarifa_publica": h.canal_tarifa_publica}
 
 
 @router.get("")
@@ -242,6 +243,30 @@ def desvincular_tarifa_publica(hotel_id: uuid.UUID, u: Usuario = Depends(exigir_
     auditar(s, u, "desvincular_tarifa_publica", "hotel", str(h.id),
             antes={"propriedade_mercado_id": str(antes) if antes else None}, tenant_id=h.tenant_id)
     return {"ok": True}
+
+
+class CanalIn(BaseModel):
+    """Site do Google Hotels que vale como "minha tarifa" (ex.: Booking.com). Vazio = menor preço do Google."""
+
+    canal: str | None = Field(None, max_length=80)
+
+
+@router.put("/{hotel_id}/public-rate/channel")
+def escolher_canal(hotel_id: uuid.UUID, body: CanalIn, u: Usuario = Depends(usuario_atual),
+                   s: Session = Depends(sessao)) -> dict:
+    h = hotel_ou_404(s, hotel_id)
+    antes = h.canal_tarifa_publica
+    h.canal_tarifa_publica = (body.canal or "").strip() or None
+    auditar(s, u, "escolher_canal_tarifa_publica", "hotel", str(h.id), {"canal": antes},
+            {"canal": h.canal_tarifa_publica}, tenant_id=h.tenant_id)
+    return {"canal": h.canal_tarifa_publica}
+
+
+@router.get("/{hotel_id}/public-rate/channels")
+def canais(hotel_id: uuid.UUID, _: Usuario = Depends(usuario_atual), s: Session = Depends(sessao)) -> dict:
+    """Sites que apareceram nas buscas de detalhe do hotel nos últimos 30 dias (para escolher)."""
+    h = hotel_ou_404(s, hotel_id)
+    return {"canal_selecionado": h.canal_tarifa_publica, "canais": tarifa_propria.canais_vistos(s, h, hoje_local())}
 
 
 # ------------------------------------------------------------------ calendário e histórico
