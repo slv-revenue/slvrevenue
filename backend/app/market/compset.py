@@ -8,10 +8,14 @@ Peso de cada concorrente:
 Fatores sem dado (categoria, coordenadas ou nota ausentes) valem 1. Os pesos são
 renormalizados por data, só entre os concorrentes com tarifa válida.
 
-Atípico no compset: o preço de cada concorrente é dividido pelo seu próprio nível
-típico (mediana em ±28 dias), o que torna comparáveis hotéis de categorias
-diferentes. Se esse índice tiver z robusto (MAD) acima de 3,5 entre os
-concorrentes da data (mínimo de 4), o concorrente fica fora da média da data.
+Atípicos: o preço de cada concorrente é dividido pelo seu próprio nível típico
+(mediana em ±28 dias), o que torna comparáveis hotéis de categorias diferentes.
+  1. Contra o próprio nível (vale com qualquer número de concorrentes): índice acima
+     de 2,5× ou abaixo de 0,4× fica fora da data ("atipico_proprio_nivel"). Evita que
+     uma data com 1 ou 2 concorrentes vire o preço de um deles fora do normal.
+  2. Contra os outros da data (mínimo de 4): z robusto (MAD) acima de 3,5
+     ("atipico_compset"). O MAD tem piso de 0,10 no índice: com poucos hotéis quase
+     iguais, o MAD real vai a zero e qualquer variação pequena viraria "atípico".
 """
 
 from __future__ import annotations
@@ -31,6 +35,9 @@ from app.models import City, CompetitorProperty, CompsetMember, Hotel
 
 Z_LIMIAR = 3.5
 JANELA_NIVEL = 28
+INDICE_MAX = 2.5   # preço > 2,5× o nível típico do próprio concorrente
+INDICE_MIN = 0.4   # preço < 0,4× o nível típico
+MAD_PISO = 0.10    # piso do MAD do índice no teste entre concorrentes
 
 
 def _km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
@@ -114,12 +121,19 @@ def calcular(s: Session, hotel: Hotel, inicio: date, fim: date, ate: date) -> di
             linhas.append(LinhaConcorrente(cid, c.nome, w, fat, sn.preco_bruto, sn.preco_norm,
                                            sn.status_disponibilidade, sn.excluded_reason, sn.coleta_dia))
         validos = [ln for ln in linhas if ln.status == "ok" and ln.preco_norm is not None and not ln.excluido]
-        # atípicos no corte transversal
         idx = {ln.competitor_id: float(ln.preco_norm) / nivel[ln.competitor_id]
                for ln in validos if nivel.get(ln.competitor_id)}
+        # 1. contra o próprio nível típico (independe de quantos concorrentes há na data)
+        for ln in validos:
+            v = idx.get(ln.competitor_id)
+            if v is not None and not (INDICE_MIN <= v <= INDICE_MAX):
+                ln.excluido = "atipico_proprio_nivel"
+                idx.pop(ln.competitor_id)
+        validos = [ln for ln in validos if not ln.excluido]
+        # 2. contra os outros concorrentes da data
         if len(idx) >= 4:
             med = statistics.median(idx.values())
-            mad = statistics.median(abs(v - med) for v in idx.values()) or 1e-9
+            mad = max(statistics.median(abs(v - med) for v in idx.values()), MAD_PISO)
             for ln in validos:
                 v = idx.get(ln.competitor_id)
                 if v is not None and abs(0.6745 * (v - med) / mad) > Z_LIMIAR:

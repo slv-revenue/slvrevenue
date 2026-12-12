@@ -53,7 +53,7 @@ hotel à sua propriedade no Google Hotels; ela entra na coleta diária do compse
 `app/market/tarifa_propria.py` junta as fontes: CM/CSV (`hotel_rate.fonte`) tem prioridade; sem ela, vale a
 pública. O calendário devolve `minha_tarifa_fonte` e, no detalhe, `fontes_minha_tarifa` (paridade). Ligar:
 `python -m app.cli tarifa-publica --buscar NOME` e depois `--token TOKEN`, ou `PUT /hotels/{id}/public-rate`.
-Pickup e ocupação continuam dependendo de reservas. 53 testes passando.
+Pickup e ocupação continuam dependendo de reservas. 55 testes passando.
 
 **Pendências conhecidas:**
 1. **SerpApi validado com respostas reais em 12/12/2026** (parser versão 2): o Price Calendar exige

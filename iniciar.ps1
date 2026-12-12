@@ -128,11 +128,15 @@ if (-not (Test-Path (Join-Path $frontend "node_modules"))) {
 }
 
 # ---------------------------------------------------------------- liga tudo
-Passo "Abrindo a API e o frontend em janelas separadas"
+Passo "Abrindo a API, o frontend e a rotina diaria em janelas separadas"
 Start-Process powershell -ArgumentList @("-NoExit", "-ExecutionPolicy", "Bypass", "-Command",
     "`$host.UI.RawUI.WindowTitle = 'Agente de RM - API'; Set-Location '$backend'; & '$pyVenv' -m uvicorn app.main:app --reload")
 Start-Process powershell -ArgumentList @("-NoExit", "-ExecutionPolicy", "Bypass", "-Command",
     "`$host.UI.RawUI.WindowTitle = 'Agente de RM - Frontend'; Set-Location '$frontend'; npm run dev")
+# Fila de jobs: roda a rotina diaria (coleta de tarifas, normalizacao, Congresso) as 03:00
+# ou, se o computador ligar depois disso, assim que esta janela abrir.
+Start-Process powershell -ArgumentList @("-NoExit", "-ExecutionPolicy", "Bypass", "-Command",
+    "`$host.UI.RawUI.WindowTitle = 'Agente de RM - Rotina'; Set-Location '$backend'; & '$pyVenv' -m app.jobs.worker")
 
 Write-Host "Aguardando o sistema iniciar..."
 for ($i = 0; $i -lt 60; $i++) {
@@ -143,5 +147,5 @@ Start-Process "http://localhost:5173"
 Write-Host ""
 Write-Host "Pronto! O sistema abriu no navegador: http://localhost:5173" -ForegroundColor Green
 if (Test-Path $arquivoTokens) { Write-Host "Entre com um dos tokens de: $arquivoTokens" }
-Write-Host "Para desligar: feche as janelas 'Agente de RM - API' e 'Agente de RM - Frontend' e rode parar.bat."
+Write-Host "Para desligar: feche as janelas 'Agente de RM - API', 'Agente de RM - Frontend' e 'Agente de RM - Rotina' e rode parar.bat."
 Read-Host "Pressione Enter para fechar esta janela"
