@@ -18,6 +18,21 @@ A etapa 1 entrega a **fundação, o mercado e o calendário comparativo**:
 
 Documentos: `docs/proposta.md` (arquitetura, custos e plano) e `docs/questionario.md`.
 
+## Abrir no Windows (um comando)
+
+1. Instale uma vez: [Docker Desktop](https://www.docker.com/products/docker-desktop/),
+   [Python 3.12+](https://www.python.org/downloads/) (marque "Add python.exe to PATH"),
+   [Node.js LTS](https://nodejs.org/) e [Git](https://git-scm.com/download/win).
+2. Abra o Docker Desktop e espere ele ficar pronto.
+3. Baixe o projeto: `git clone https://github.com/slv-revenue/slvrevenue.git`
+4. Dê dois cliques em `iniciar.bat`.
+
+Na primeira vez o script instala tudo, cria o banco, pede seu e-mail e nome (usuário de
+supervisão), gera o hotel demo de Brasília e grava os tokens de acesso em
+`tokens-locais.txt` (fora do Git). Nas próximas vezes ele só liga o sistema. O navegador abre
+em http://localhost:5173; cole o token no campo de acesso. Duas janelas ficam abertas (API e
+tela): feche-as e rode `parar.bat` para desligar o banco.
+
 ## Como rodar
 
 Requisitos: Python 3.12 ou mais recente, Node 20 ou mais recente e PostgreSQL 16 (ou `docker compose up -d db`).

@@ -90,5 +90,8 @@ ruff check app tests --select F,E9,B --ignore B008
 cd ../frontend && npm run build             # checagem de tipos + build
 ```
 
+No Windows, `iniciar.bat` (chama `iniciar.ps1`) faz a instalação na primeira vez e sobe
+banco, API e tela; `parar.bat` desliga o banco. Ver README.
+
 Sem chave da SerpApi, use `RM_RATE_PROVIDER=simulated` e `python -m app.cli demo` para ter
 dados de Brasília simulados (sem custo).
