@@ -53,6 +53,10 @@ function Celula({ d, passado, hoje, selecionado, onClick }: {
           </span>
         )}
         {compressao && <span className="tag alerta">{Math.round(d.compset_indisponivel_pct)}% esgotado</span>}
+        {d.compset_alertas > 0 && (
+          <span className="tag alerta" title="Há preço fora do padrão nesta data. Ele entra na média; confira no detalhe.">
+            ⚠ preço atípico</span>
+        )}
         {d.eventos.map((e) => <span key={e.nome} className={`tag ev ${e.categoria}`} title={e.nome}>{e.nome}</span>)}
         {d.congresso && d.dia_semana < 5 && CONGRESSO_NA_CELULA.has(d.congresso.semana) && (
           <span className={`tag cn ${d.congresso.semana}`} title={d.congresso.explicacao}>{d.congresso.rotulo}</span>

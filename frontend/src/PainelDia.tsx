@@ -7,9 +7,11 @@ const STATUS: Record<string, string> = {
   esgotado_confirmado: "esgotado",
   sem_dado: "sem coleta",
 };
-const EXCLUSAO: Record<string, string> = {
-  promo_pontual: "promoção pontual (fora da média)",
-  atipico_compset: "atípico no compset (fora da média)",
+// Preços fora do padrão continuam na média; o alerta é só para revisão.
+const ALERTA: Record<string, string> = {
+  promo_pontual: "⚠ promoção pontual",
+  atipico_proprio_nivel: "⚠ fora do nível normal do hotel",
+  atipico_compset: "⚠ fora do padrão dos concorrentes",
 };
 
 export function PainelDia({ cli, hotelId, data, onFechar }: {
@@ -76,12 +78,12 @@ export function PainelDia({ cli, hotelId, data, onFechar }: {
               <thead><tr><th>Hotel</th><th>Bruto</th><th>Normalizado</th><th>Peso</th><th>Situação</th></tr></thead>
               <tbody>
                 {det.concorrentes.map((c) => (
-                  <tr key={c.competitor_id} className={c.excluido || c.status !== "ok" ? "apagado" : ""}>
+                  <tr key={c.competitor_id} className={c.status !== "ok" ? "apagado" : c.alerta ? "com-alerta" : ""}>
                     <td>{c.nome}</td>
                     <td>{brl(c.preco_bruto)}</td>
                     <td>{brl(c.preco_normalizado)}</td>
                     <td>{c.peso_efetivo ? `${(c.peso_efetivo * 100).toFixed(0)}%` : "—"}</td>
-                    <td>{c.excluido ? EXCLUSAO[c.excluido] ?? c.excluido : STATUS[c.status] ?? c.status}
+                    <td>{STATUS[c.status] ?? c.status}{c.alerta && <> · <strong>{ALERTA[c.alerta] ?? c.alerta}</strong></>}
                       {c.coleta_dia && c.coleta_dia !== new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }) &&
                         <small> · coleta {c.coleta_dia.slice(8)}/{c.coleta_dia.slice(5, 7)}</small>}</td>
                   </tr>

@@ -50,6 +50,7 @@ export interface Dia {
   compset_mediana: Num;
   compset_n: number;
   compset_indisponivel_pct: number;
+  compset_alertas: number;
   posicao: "mais_caro" | "alinhado" | "mais_barato" | null;
   diferenca_pct: number | null;
   ocupacao_pct: number | null;
@@ -73,7 +74,7 @@ export interface Concorrente {
   preco_bruto: Num;
   preco_normalizado: Num;
   status: string;
-  excluido: string | null;
+  alerta: string | null; // preço fora do padrão; continua na média
   peso_efetivo: number;
   coleta_dia: string | null;
 }
@@ -94,6 +95,7 @@ export interface DetalheDia {
   compset_media_ponderada: Num;
   compset_mediana: Num;
   compset_indisponivel_pct: number;
+  compset_alertas: number;
   concorrentes: Concorrente[];
   pickup: { pickup: number | null; padrao: number | null; desvio_pct: number | null; vendidos: number | null;
             disponiveis: number | null; amostras: number } | null;
