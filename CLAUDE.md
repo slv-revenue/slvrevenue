@@ -45,15 +45,14 @@ Câmara e do Senado (`app/integrations/legislativo/`, `app/market/congresso.py`)
 `agenda_legislativa` e índice semanal (cheio/normal/fraco/esvaziado/recesso) no calendário.
 Limites calibrados com 2025; revisar com o questionário (`esp.cal.recesso` e afins). Testes
 usam respostas reais gravadas em `backend/tests/fixtures/legislativo/` e nunca acessam a
-internet (`RM_CONGRESSO_ENABLED=false` no `conftest.py`). 43 testes passando.
+internet (`RM_CONGRESSO_ENABLED=false` no `conftest.py`). 45 testes passando.
 
 **Pendências conhecidas:**
-1. **Parser do SerpApi Price Calendar não validado com resposta real.** A documentação não
-   pôde ser consultada durante o desenvolvimento; `SerpApiParser.parse_calendar` procura
-   datas e preços de forma tolerante. Na primeira coleta real: inspecionar `raw_fetch.payload`,
-   ajustar `app/integrations/rates/serpapi.py`, subir `SerpApiParser.versao` e rodar
-   `POST /jobs/reprocess` (refaz o histórico sem novas buscas). Depois, gravar respostas reais
-   em `backend/tests/fixtures/serpapi/` e cobrir com teste.
+1. **SerpApi validado com respostas reais em 12/12/2026** (parser versão 2): o Price Calendar exige
+   `start_date`/`end_date` (`RM_CALENDAR_DIAS`, padrão 90) e traz `prices[].extracted_display_price`;
+   a busca por nome pode cair direto na página do hotel (token no topo). Com provedor pago, a rotina
+   ignora concorrentes do demo (token `demo-...`). Falta gravar respostas reais anonimizadas em
+   `backend/tests/fixtures/serpapi/`.
 2. **Questionário preenchido em rascunho (12/12/2026).** Respostas da Parte 1 (Brasília) e da
    Parte 2 (primeiro hotel) existem num JSON **fora do repositório** (o repositório é público e as
    respostas são know-how do especialista e dados comerciais do cliente). Carga:

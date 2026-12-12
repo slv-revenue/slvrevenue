@@ -1,13 +1,11 @@
 """Adaptador SerpApi (Google Hotels, Price Calendar, Events).
 
-ATENÇÃO — campos a confirmar: os nomes de campos abaixo seguem o formato
-conhecido do Google Hotels da SerpApi (`properties[].property_token`,
-`prices[].rate_per_night.extracted_lowest`, `featured_prices[].rooms[]`...).
-A documentação do Price Calendar não pôde ser consultada durante o
-desenvolvimento, então `parse_calendar` procura as entradas de forma tolerante
-(qualquer lista de objetos com uma data e um preço numérico). Na primeira
-execução com a chave real, as respostas ficam gravadas em raw_fetch; ajuste o
-parser se necessário, suba `versao` e rode o reprocessamento (sem custo).
+Price Calendar validado com respostas reais em 12/12/2026: a busca exige `start_date` e
+`end_date`, e cada dia vem em `prices[]` como {date, currency, display_price,
+extracted_display_price}. `parse_calendar` continua tolerante (qualquer lista de objetos com
+data e preço numérico). A busca por nome pode cair direto na página do hotel; aí o
+`property_token` vem no topo da resposta, sem `properties[]`. Ao mudar o parser, suba `versao`
+e rode o reprocessamento (sem custo).
 """
 
 from __future__ import annotations
@@ -77,7 +75,10 @@ _BREAKFAST = re.compile(r"caf[eé] da manh[aã]|breakfast|caf[eé] incluso|café
 _FREE_CANCEL = re.compile(r"cancelamento gratuito|free cancellation|reembols[aá]vel", re.I)
 _NON_REFUND = re.compile(r"n[aã]o reembols[aá]vel|non-refundable|nonrefundable", re.I)
 _DATE_KEYS = ("date", "check_in_date", "check_in", "day")
-_PRICE_KEYS = ("extracted_price", "extracted_lowest", "extracted_rate", "price_value")
+# Price Calendar real (validado em 12/12/2026): prices[] = {date, currency, display_price "R$ 338",
+# extracted_display_price 338}
+_PRICE_KEYS = ("extracted_price", "extracted_lowest", "extracted_display_price", "extracted_rate", "price_value",
+               "display_price")
 
 
 def _num(v: Any) -> Decimal | None:
@@ -154,11 +155,15 @@ def _flag(entry: dict[str, Any], key: str, positive: re.Pattern, negative: re.Pa
 
 
 class SerpApiParser:
-    versao = 1
+    versao = 2  # 2: extracted_display_price do Price Calendar; busca que cai direto na página do hotel
 
     def parse_search(self, payload: dict[str, Any]) -> list[PropertyCandidate]:
         out = []
-        for p in payload.get("properties") or []:
+        props = payload.get("properties") or []
+        if not props and payload.get("property_token"):
+            # nome único: o Google abre direto a página do hotel e o token vem no topo da resposta
+            props = [payload]
+        for p in props:
             tok = p.get("property_token")
             if not tok:
                 continue
