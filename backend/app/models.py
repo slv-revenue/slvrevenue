@@ -141,7 +141,7 @@ class RawFetch(Base):
     http_status: Mapped[int | None] = mapped_column(Integer, nullable=True)
     erro: Mapped[str | None] = mapped_column(Text, nullable=True)
     cost_units: Mapped[int] = mapped_column(Integer, default=1)
-    motivo: Mapped[str] = mapped_column(String(40))  # calendar_daily | soldout_check | calibration | resolve | events
+    motivo: Mapped[str] = mapped_column(String(40))  # calendar_daily | calendar_proprio | soldout_check | calibration | resolve | events
     payload: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
     parser_versao: Mapped[int] = mapped_column(Integer, default=1)
 
@@ -260,6 +260,10 @@ class Hotel(Base):
     ref_inclui_cafe: Mapped[bool] = mapped_column(Boolean, default=True)
     ref_reembolsavel: Mapped[bool] = mapped_column(Boolean, default=True)
     demand_source: Mapped[str] = mapped_column(String(30), default="sandbox")  # sandbox | csv | <cm>
+    # Como o próprio hotel aparece no Google Hotels. Coletado junto com o compset (1 busca
+    # de calendário por dia), dá a tarifa pública do hotel sem depender do channel manager.
+    propriedade_mercado_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("competitor_property.id"), nullable=True)
     criado_em: Mapped[datetime] = _created()
 
     city: Mapped[City] = relationship()
@@ -327,7 +331,10 @@ class CompsetMember(Base):
 
 
 class HotelRate(Base):
-    """Tarifa vigente do próprio hotel (lida do channel manager / sandbox / CSV)."""
+    """Tarifa vigente do próprio hotel (lida do channel manager / sandbox / CSV).
+
+    `fonte` diz de onde veio o preço (`sandbox`, `csv` ou o nome do channel manager).
+    """
 
     __tablename__ = "hotel_rate"
     tenant_id: Mapped[uuid.UUID] = _tenant()
@@ -336,6 +343,7 @@ class HotelRate(Base):
     room_type_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("room_type.id"), primary_key=True)
     stay_date: Mapped[date] = mapped_column(Date, primary_key=True)
     preco: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    fonte: Mapped[str] = mapped_column(String(30), default="desconhecida", server_default="desconhecida")
     lido_em: Mapped[datetime] = _created()
 
 

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { api, brl, CurvaPonto, DetalheDia, pct } from "./api";
+import { api, brl, CurvaPonto, DetalheDia, pct, quandoFonte } from "./api";
 
 const STATUS: Record<string, string> = {
   ok: "disponível",
@@ -41,12 +41,14 @@ export function PainelDia({ cli, hotelId, data, onFechar }: {
         <>
           <div className="kpis">
             <Kpi rotulo="Minha tarifa" valor={brl(det.minha_tarifa)}
-                 extra={det.minha_tarifa_base_mercado !== det.minha_tarifa ? `base mercado ${brl(det.minha_tarifa_base_mercado)}` : undefined} />
+                 extra={det.minha_tarifa_fonte ? det.minha_tarifa_fonte.rotulo : undefined} />
             <Kpi rotulo="Compset ponderado" valor={brl(det.compset_media_ponderada)} extra={`mediana ${brl(det.compset_mediana)}`} />
             <Kpi rotulo="Diferença" valor={pct(det.diferenca_pct)} cls={det.posicao ?? ""} />
             <Kpi rotulo="Pickup 7 dias" valor={det.pickup?.pickup ?? "—"}
                  extra={det.pickup?.desvio_pct != null ? `${pct(det.pickup.desvio_pct)} vs. padrão (${det.pickup.padrao})` : undefined} />
           </div>
+
+          <MinhaTarifa det={det} />
 
           {det.eventos.length > 0 && (
             <div className="bloco">
@@ -106,6 +108,47 @@ export function PainelDia({ cli, hotelId, data, onFechar }: {
         </>
       )}
     </aside>
+  );
+}
+
+const STATUS_PUBLICA: Record<string, string> = {
+  ausente: "não apareceu no Google para esta data",
+  esgotado_confirmado: "sem disponibilidade no Google",
+};
+
+function MinhaTarifa({ det }: { det: DetalheDia }) {
+  const f = det.fontes_minha_tarifa;
+  const pub = f.publica;
+  return (
+    <div className="bloco">
+      <h3>De onde vem minha tarifa</h3>
+      <table>
+        <thead><tr><th>Fonte</th><th>Preço</th><th>Base mercado</th><th>Quando</th></tr></thead>
+        <tbody>
+          <tr className={f.channel_manager ? "" : "apagado"}>
+            <td>{f.channel_manager?.fonte.rotulo ?? "Channel manager / CSV"}</td>
+            <td>{brl(f.channel_manager?.preco ?? null)}</td>
+            <td>{brl(f.channel_manager?.preco_base_mercado ?? null)}</td>
+            <td>{f.channel_manager ? quandoFonte(f.channel_manager.fonte) : "sem dado"}</td>
+          </tr>
+          <tr className={pub && pub.status === "ok" ? "" : "apagado"}>
+            <td>{pub?.fonte.rotulo ?? "Google Hotels (tarifa pública)"}</td>
+            <td>{pub && pub.status !== "ok" ? STATUS_PUBLICA[pub.status] ?? pub.status : brl(pub?.preco ?? null)}</td>
+            <td>{brl(pub?.preco_base_mercado ?? null)}</td>
+            <td>{pub ? quandoFonte(pub.fonte)
+                     : f.propriedade_mercado_vinculada ? "sem coleta" : "não configurada"}</td>
+          </tr>
+        </tbody>
+      </table>
+      {f.publica_vs_cm_pct !== null && (
+        <p className="nota">O que o hóspede vê no Google está{" "}
+          {f.publica_vs_cm_pct === 0 ? "igual à" : `${pct(Math.abs(f.publica_vs_cm_pct), false)} ${f.publica_vs_cm_pct > 0 ? "acima da" : "abaixo da"}`}{" "}
+          tarifa do {f.channel_manager?.fonte.tipo === "csv" ? "CSV" : "channel manager"} (na base do mercado).</p>
+      )}
+      <p className="nota">A comparação com o compset usa {det.minha_tarifa_fonte?.rotulo ?? "a tarifa do hotel"}.
+        A tarifa pública é a menor que o Google mostra para o hotel (pode ser de uma OTA). Ocupação e pickup
+        continuam vindo das reservas (channel manager ou CSV).</p>
+    </div>
   );
 }
 

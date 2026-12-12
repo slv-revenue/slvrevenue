@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -83,9 +83,9 @@ def importar_otb(s: Session, hotel: Hotel, conteudo: str, hoje: date) -> Resulta
                 res.erros.append(f"linha {i}: tarifa inválida")
             else:
                 s.execute(insert(HotelRate).values(tenant_id=hotel.tenant_id, hotel_id=hotel.id, rate_plan_id=rp.id,
-                                                   room_type_id=rt.id, stay_date=stay, preco=preco)
+                                                   room_type_id=rt.id, stay_date=stay, preco=preco, fonte="csv")
                           .on_conflict_do_update(index_elements=["hotel_id", "rate_plan_id", "room_type_id", "stay_date"],
-                                                 set_={"preco": preco}))
+                                                 set_={"preco": preco, "fonte": "csv", "lido_em": func.now()}))
         res.importadas += 1
     s.flush()
     return res

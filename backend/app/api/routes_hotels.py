@@ -19,7 +19,7 @@ from app.integrations.demand.base import RateChange
 from app.integrations.demand.csv_import import importar_otb
 from app.integrations.demand.sandbox import SandboxChannel
 from app.jobs.routine import hoje_local
-from app.market import history
+from app.market import history, tarifa_propria
 from app.models import (
     Autonomy,
     BlockedDate,
@@ -61,7 +61,7 @@ def _hotel_dict(h: Hotel) -> dict:
     return {"id": h.id, "tenant_id": h.tenant_id, "nome": h.nome, "city_id": h.city_id, "quartos": h.quartos,
             "categoria": h.categoria, "nota": h.nota, "autonomia": h.autonomia, "demand_source": h.demand_source,
             "tolerancia_calendario_pct": h.tolerancia_calendario_pct, "ref_inclui_cafe": h.ref_inclui_cafe,
-            "ref_reembolsavel": h.ref_reembolsavel}
+            "ref_reembolsavel": h.ref_reembolsavel, "propriedade_mercado_id": h.propriedade_mercado_id}
 
 
 @router.get("")
@@ -204,6 +204,44 @@ def definir_compset(hotel_id: uuid.UUID, body: list[MembroIn], u: Usuario = Depe
         {k: str(v) for k, v in x.items()} for x in antes]}, depois={"membros": [m.model_dump(mode="json") for m in body]},
         tenant_id=h.tenant_id)
     return {"membros": len(body)}
+
+
+# ------------------------------------------------------------------ tarifa pública do próprio hotel
+class PropriedadePublicaIn(BaseModel):
+    """Como o hotel aparece no Google Hotels. O token sai de POST /competitors/resolve (1 busca)."""
+
+    property_token: str = Field(min_length=3)
+    nome: str | None = None
+    # características da menor tarifa pública (para levar à base do mercado); vazio = sem ajuste
+    menor_tarifa_inclui_cafe: bool | None = None
+    menor_tarifa_reembolsavel: bool | None = None
+
+
+@router.put("/{hotel_id}/public-rate")
+def vincular_tarifa_publica(hotel_id: uuid.UUID, body: PropriedadePublicaIn, u: Usuario = Depends(exigir_supervisor),
+                            s: Session = Depends(sessao)) -> dict:
+    """Passa a coletar a tarifa pública do próprio hotel junto com o compset (+1 busca/dia)."""
+    h = hotel_ou_404(s, hotel_id)
+    try:
+        r = tarifa_propria.vincular(s, h, body.property_token, body.nome, body.menor_tarifa_inclui_cafe,
+                                    body.menor_tarifa_reembolsavel)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    auditar(s, u, "vincular_tarifa_publica", "hotel", str(h.id), antes={"propriedade_mercado_id": r["anterior"]},
+            depois=body.model_dump(mode="json") | {"propriedade_mercado_id": str(r["id"])}, tenant_id=h.tenant_id)
+    return {"propriedade_mercado_id": r["id"], "ja_existia": r["ja_existia"],
+            "aviso": "a tarifa pública aparece no calendário a partir da próxima coleta diária"}
+
+
+@router.delete("/{hotel_id}/public-rate")
+def desvincular_tarifa_publica(hotel_id: uuid.UUID, u: Usuario = Depends(exigir_supervisor),
+                               s: Session = Depends(sessao)) -> dict:
+    h = hotel_ou_404(s, hotel_id)
+    antes = h.propriedade_mercado_id
+    h.propriedade_mercado_id = None
+    auditar(s, u, "desvincular_tarifa_publica", "hotel", str(h.id),
+            antes={"propriedade_mercado_id": str(antes) if antes else None}, tenant_id=h.tenant_id)
+    return {"ok": True}
 
 
 # ------------------------------------------------------------------ calendário e histórico

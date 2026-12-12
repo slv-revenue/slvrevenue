@@ -10,6 +10,7 @@ A etapa 1 entrega a **fundação, o mercado e o calendário comparativo**:
 - **Coleta de mercado com o mínimo de buscas** (SerpApi atrás de uma interface), com orçamento mensal rígido. Toda resposta bruta fica gravada para histórico e reprocessamento.
 - **Compset inteligente:** pesos por concorrente, normalização (café, cancelamento, quarto), descarte de promoções pontuais e de preços atípicos, e detecção e confirmação de "esgotado".
 - **Channel manager sandbox:** um CM simulado que recebe tarifas e gera reservas que reagem ao preço. Permite testar a rotina inteira antes da integração real. Também há importação de OTB por CSV.
+- **Tarifa pública do próprio hotel:** o hotel entra na mesma coleta do compset (Google Hotels via SerpApi, +1 busca por dia) e o calendário mostra a fonte de cada preço (Google Hotels, CSV ou channel manager).
 - **Pickup** comparado com o padrão das 8 semanas anteriores.
 - **Feriados, pontos facultativos e emendas do DF**, todos com impacto negativo por padrão (em Brasília, feriado esvazia a cidade), além do cadastro manual de eventos.
 - **Questionário de calibração** (`docs/questionario.md`), com as respostas gravadas e versionadas.
@@ -70,15 +71,39 @@ cd backend && python -m pytest -q
 3. Monte o compset do hotel com `PUT /hotels/{id}/compset`, marcando 1 ou 2 concorrentes como `principal`.
 4. **Primeira execução: confira o parser.** Não consegui acessar a documentação da SerpApi durante o desenvolvimento, então o parser do *Price Calendar* procura as datas e os preços de forma tolerante. Depois da primeira coleta, veja `GET /fetches?city_id=...` e o `payload` em `raw_fetch`. Se algum campo vier diferente, ajuste `app/integrations/rates/serpapi.py`, aumente `SerpApiParser.versao` e rode `POST /jobs/reprocess`, que refaz o histórico **sem novas buscas**.
 
+## Tarifa pública do próprio hotel
+
+Sem channel manager integrado, "minha tarifa" vinha só do CSV. Agora o próprio hotel pode ser coletado
+junto com o compset, na mesma busca de calendário do Google Hotels (1 busca por dia cobre o horizonte inteiro):
+
+```bash
+python -m app.cli tarifa-publica --buscar "Urban Brasília"        # 1 busca: lista candidatos com property_token
+python -m app.cli tarifa-publica --token TOKEN --cafe nao --reembolsavel nao   # liga o hotel ao token
+```
+
+(Pela API: `PUT /hotels/{id}/public-rate` com `property_token`; `DELETE` desliga.) `--cafe` e `--reembolsavel`
+descrevem a menor tarifa que o Google mostra, para levá-la à base do mercado; a calibração mensal confirma.
+
+Como o calendário usa cada fonte:
+
+- **Channel manager ou CSV** é a fonte oficial: quando existe, é ela que entra na comparação com o compset.
+- **Google Hotels** entra quando não há tarifa do CM/CSV para a data. Quando há as duas, o detalhe do dia mostra
+  a diferença (paridade: o que o hóspede vê vs. o que está no CM).
+- Cada preço traz a fonte e quando foi coletado ou lido (`minha_tarifa_fonte` na API; sigla G, CSV ou CM na tela).
+- A tarifa pública é a **menor** que o Google mostra para o hotel, e pode ser de uma OTA (o calendário não diz qual).
+- **Ocupação e pickup continuam dependendo das reservas** (CM ou CSV): a busca pública mostra preço, não vendas.
+- O próprio hotel nunca entra na média do próprio compset e não gera buscas de confirmação de "esgotado".
+
 ## Consumo de buscas (piloto: 5 hotéis, ~25 concorrentes)
 
 | Uso | Regra | Buscas/mês |
 |---|---|---|
 | Calendário | 1 por concorrente por dia (uma busca cobre o horizonte inteiro) | ~750 |
+| Tarifa pública do próprio hotel | 1 por hotel cliente por dia (se ligada) | ~30 por hotel |
 | Calibração | 1 concorrente por dia, 2 datas (cada um é recalibrado ~1×/mês) | ~60 |
 | Confirmação de esgotado | só quando um concorrente some do calendário (até ~4/dia) | 30–120 |
 | Eventos (opcional) | 3 consultas semanais | ~13 |
-| **Total** | | **~850–950** |
+| **Total** | | **~850–950** (+30 por hotel com tarifa pública) |
 
 Cabe no plano de 1.000 buscas. Se a projeção estourar, o planejador coleta os concorrentes não principais a cada 2, 3 ou 7 dias e mostra quem foi adiado. O consumo e a projeção ficam em `GET /usage/searches`.
 

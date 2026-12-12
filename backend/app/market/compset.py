@@ -63,6 +63,16 @@ def peso(hotel: Hotel, m: CompsetMember, c: CompetitorProperty) -> tuple[float, 
                "distancia": round(f_dist, 3), "km": round(km, 2) if km is not None else None, "nota": round(f_nota, 3)}
 
 
+def membros_ativos(s: Session, hotel: Hotel) -> list[tuple[CompsetMember, CompetitorProperty]]:
+    """Membros ativos do compset. O próprio hotel nunca entra na média, mesmo se cadastrado nele."""
+    q = (select(CompsetMember, CompetitorProperty)
+         .join(CompetitorProperty, CompetitorProperty.id == CompsetMember.competitor_id)
+         .where(CompsetMember.hotel_id == hotel.id, CompsetMember.ativo.is_(True)))
+    if hotel.propriedade_mercado_id is not None:
+        q = q.where(CompetitorProperty.id != hotel.propriedade_mercado_id)
+    return [(m, c) for m, c in s.execute(q).all()]
+
+
 @dataclass
 class LinhaConcorrente:
     competitor_id: uuid.UUID
@@ -89,11 +99,7 @@ class CompsetDia:
 
 
 def calcular(s: Session, hotel: Hotel, inicio: date, fim: date, ate: date) -> dict[date, CompsetDia]:
-    membros = s.execute(
-        select(CompsetMember, CompetitorProperty)
-        .join(CompetitorProperty, CompetitorProperty.id == CompsetMember.competitor_id)
-        .where(CompsetMember.hotel_id == hotel.id, CompsetMember.ativo.is_(True))
-    ).all()
+    membros = membros_ativos(s, hotel)
     pesos = {c.id: (peso(hotel, m, c), c) for m, c in membros}
     # janela ampliada: o nível típico não pode depender só do período pedido
     # (no detalhe de um único dia, o próprio preço atípico viraria a referência)

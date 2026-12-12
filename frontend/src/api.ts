@@ -22,11 +22,28 @@ export interface CongressoDia {
   sessoes_deliberativas_dia: number;
 }
 
+export interface FontePreco {
+  tipo: "google_hotels" | "channel_manager" | "csv";
+  rotulo: string;
+  em: string | null; // quando foi coletado/lido
+  coleta_dia: string | null;
+}
+
+export interface TarifaPublica {
+  preco: Num;
+  preco_base_mercado: Num;
+  status: string;
+  fonte: FontePreco;
+}
+
 export interface Dia {
   data: string;
   dia_semana: number;
   minha_tarifa: Num;
   minha_tarifa_base_mercado: Num;
+  minha_tarifa_fonte: FontePreco | null;
+  tarifa_publica: TarifaPublica | null;
+  publica_vs_cm_pct: number | null;
   tarifa_sugerida: Num;
   tarifa_aplicada: Num;
   compset_media_ponderada: Num;
@@ -66,6 +83,13 @@ export interface DetalheDia {
   data: string;
   minha_tarifa: Num;
   minha_tarifa_base_mercado: Num;
+  minha_tarifa_fonte: FontePreco | null;
+  fontes_minha_tarifa: {
+    channel_manager: { preco: Num; preco_base_mercado: Num; fonte: FontePreco } | null;
+    publica: TarifaPublica | null;
+    publica_vs_cm_pct: number | null;
+    propriedade_mercado_vinculada: boolean;
+  };
   posicao: Dia["posicao"];
   diferenca_pct: number | null;
   compset_media_ponderada: Num;
@@ -121,3 +145,29 @@ export const brl = (v: Num) =>
 
 export const pct = (v: number | null, sinal = true) =>
   v === null || v === undefined ? "—" : `${sinal && v > 0 ? "+" : ""}${v.toLocaleString("pt-BR")}%`;
+
+export const SIGLA_FONTE: Record<FontePreco["tipo"], string> = {
+  google_hotels: "G",
+  channel_manager: "CM",
+  csv: "CSV",
+};
+
+/** "coletado em 12/12 às 06:10" (ou só a data, se não houver horário) */
+export function quandoFonte(f: FontePreco): string {
+  const verbo = f.tipo === "google_hotels" ? "coletado" : "lido";
+  if (f.em) {
+    const d = new Date(f.em);
+    const dia = d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" });
+    const hora = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+    return `${verbo} em ${dia} às ${hora}`;
+  }
+  if (f.coleta_dia) return `${verbo} em ${f.coleta_dia.slice(8)}/${f.coleta_dia.slice(5, 7)}`;
+  return "";
+}
+
+/** "Google Hotels (via SerpApi), coletado em 12/12 às 06:10" */
+export function descreverFonte(f: FontePreco | null): string {
+  if (!f) return "sem fonte";
+  const q = quandoFonte(f);
+  return q ? `${f.rotulo}, ${q}` : f.rotulo;
+}

@@ -4,26 +4,40 @@ from __future__ import annotations
 
 import calendar as cal
 from datetime import date
-from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.demand import pickup
-from app.market import compset, congresso, events
-from app.models import City, DailyOTB, Hotel, HotelRate, RatePlan, RoomType
+from app.market import compset, congresso, events, tarifa_propria
+from app.models import City, DailyOTB, Hotel
 
 
-def _tarifas_ref(s: Session, hotel: Hotel, inicio: date, fim: date) -> dict[date, Decimal]:
-    rt = s.scalar(select(RoomType).where(RoomType.hotel_id == hotel.id, RoomType.is_base.is_(True)))
-    rp = s.scalar(select(RatePlan).where(RatePlan.hotel_id == hotel.id, RatePlan.dinamico.is_(True),
-                                         RatePlan.derivado_de.is_(None)))
-    if rt is None or rp is None:
-        return {}
-    rows = s.execute(select(HotelRate.stay_date, HotelRate.preco).where(
-        HotelRate.hotel_id == hotel.id, HotelRate.room_type_id == rt.id, HotelRate.rate_plan_id == rp.id,
-        HotelRate.stay_date.between(inicio, fim))).all()
-    return dict(rows)
+def _minha(cm: dict | None, pub: dict | None, hotel: Hotel, city: City) -> dict:
+    """Escolhe a tarifa que entra na comparação e diz de onde ela veio.
+
+    Prioridade: channel manager/CSV (oficial); sem ela, a tarifa pública coletada no Google.
+    """
+    pub_ok = pub if pub and pub["status"] == "ok" and pub["preco"] is not None else None
+    if cm is not None:
+        base = compset.preco_hotel_na_base(cm["preco"], hotel, city)
+        return {"preco": cm["preco"], "base": base, "fonte": _fonte(cm),
+                "publica_vs_cm_pct": tarifa_propria.diferenca_pct(pub_ok["preco_base_mercado"], base) if pub_ok else None}
+    if pub_ok is not None:
+        return {"preco": pub_ok["preco"], "base": pub_ok["preco_base_mercado"], "fonte": _fonte(pub_ok),
+                "publica_vs_cm_pct": None}
+    return {"preco": None, "base": None, "fonte": None, "publica_vs_cm_pct": None}
+
+
+def _fonte(t: dict) -> dict:
+    return {"tipo": t["tipo"], "rotulo": t["rotulo"], "em": t["em"], "coleta_dia": t.get("coleta_dia")}
+
+
+def _publica(pub: dict | None) -> dict | None:
+    if pub is None:
+        return None
+    return {"preco": pub["preco"], "preco_base_mercado": pub["preco_base_mercado"], "status": pub["status"],
+            "fonte": _fonte(pub)}
 
 
 def _otb_atual(s: Session, hotel: Hotel, inicio: date, fim: date, hoje: date) -> dict[date, DailyOTB]:
@@ -43,7 +57,8 @@ def mes(s: Session, hotel: Hotel, ano: int, mes_: int, hoje: date) -> dict:
     fim = date(ano, mes_, cal.monthrange(ano, mes_)[1])
     city = s.get(City, hotel.city_id)
     comp = compset.calcular(s, hotel, inicio, fim, ate=hoje)
-    tarifas = _tarifas_ref(s, hotel, inicio, fim)
+    cm = tarifa_propria.tarifas_cm(s, hotel, inicio, fim)
+    pub = tarifa_propria.tarifas_publicas(s, hotel, inicio, fim, hoje)
     otb = _otb_atual(s, hotel, inicio, fim, hoje)
     futuras = [d for d in comp if d >= hoje]
     pk = pickup.calcular(s, hotel.id, futuras, hoje) if futuras else {}
@@ -51,14 +66,14 @@ def mes(s: Session, hotel: Hotel, ano: int, mes_: int, hoje: date) -> dict:
     cong = congresso.por_dia(s, inicio, fim, hoje) if city.uf == "DF" else {}
     dias = []
     for d, c in comp.items():
-        minha = tarifas.get(d)
-        base = compset.preco_hotel_na_base(minha, hotel, city) if minha is not None else None
-        pos, dif = compset.posicao(base, c.media_ponderada, hotel.tolerancia_calendario_pct)
+        m = _minha(cm.get(d), pub.get(d), hotel, city)
+        pos, dif = compset.posicao(m["base"], c.media_ponderada, hotel.tolerancia_calendario_pct)
         o = otb.get(d)
         p = pk.get(d)
         dias.append({
             "data": d, "dia_semana": d.weekday(),
-            "minha_tarifa": minha, "minha_tarifa_base_mercado": base,
+            "minha_tarifa": m["preco"], "minha_tarifa_base_mercado": m["base"], "minha_tarifa_fonte": m["fonte"],
+            "tarifa_publica": _publica(pub.get(d)), "publica_vs_cm_pct": m["publica_vs_cm_pct"],
             "tarifa_sugerida": None, "tarifa_aplicada": None,  # etapa 2 (motor de decisão)
             "compset_media_ponderada": c.media_ponderada, "compset_mediana": c.mediana,
             "compset_n": c.n_validos, "compset_indisponivel_pct": c.peso_indisponivel_pct,
@@ -78,12 +93,22 @@ def mes(s: Session, hotel: Hotel, ano: int, mes_: int, hoje: date) -> dict:
 def dia(s: Session, hotel: Hotel, d: date, hoje: date) -> dict:
     city = s.get(City, hotel.city_id)
     c = compset.calcular(s, hotel, d, d, ate=hoje)[d]
-    minha = _tarifas_ref(s, hotel, d, d).get(d)
-    base = compset.preco_hotel_na_base(minha, hotel, city) if minha is not None else None
-    pos, dif = compset.posicao(base, c.media_ponderada, hotel.tolerancia_calendario_pct)
+    cm = tarifa_propria.tarifas_cm(s, hotel, d, d).get(d)
+    pub = tarifa_propria.tarifas_publicas(s, hotel, d, d, hoje).get(d)
+    m = _minha(cm, pub, hotel, city)
+    pos, dif = compset.posicao(m["base"], c.media_ponderada, hotel.tolerancia_calendario_pct)
     p = pickup.calcular(s, hotel.id, [d], hoje).get(d) if d >= hoje else None
     return {
-        "data": d, "minha_tarifa": minha, "minha_tarifa_base_mercado": base, "posicao": pos, "diferenca_pct": dif,
+        "data": d, "minha_tarifa": m["preco"], "minha_tarifa_base_mercado": m["base"],
+        "minha_tarifa_fonte": m["fonte"], "posicao": pos, "diferenca_pct": dif,
+        # todas as fontes da tarifa do hotel nesta data, para conferir paridade
+        "fontes_minha_tarifa": {
+            "channel_manager": ({"preco": cm["preco"], "preco_base_mercado": compset.preco_hotel_na_base(
+                cm["preco"], hotel, city), "fonte": _fonte(cm)} if cm else None),
+            "publica": _publica(pub),
+            "publica_vs_cm_pct": m["publica_vs_cm_pct"],
+            "propriedade_mercado_vinculada": hotel.propriedade_mercado_id is not None,
+        },
         "compset_media_ponderada": c.media_ponderada, "compset_mediana": c.mediana,
         "compset_indisponivel_pct": c.peso_indisponivel_pct, "compset_alertas": c.alertas,
         "concorrentes": sorted([{

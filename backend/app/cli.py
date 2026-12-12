@@ -5,6 +5,9 @@
     python -m app.cli demo [--dias 21]        # cria Brasília + hotel demo com dados simulados (sem custo)
     python -m app.cli congresso [--desde 2024-01-01]  # agenda do Congresso (dados abertos, sem custo)
     python -m app.cli questionario ARQUIVO.json [--hotel-id UUID]  # carga do questionário preenchido
+    python -m app.cli tarifa-publica --buscar "Urban Brasília"     # acha o hotel no Google Hotels (1 busca)
+    python -m app.cli tarifa-publica --token TOKEN [--hotel-id UUID] [--cafe sim|nao] [--reembolsavel sim|nao]
+                                              # coleta a tarifa pública do próprio hotel com o compset
 """
 
 from __future__ import annotations
@@ -22,11 +25,12 @@ from app.api.deps import hash_token, novo_token
 from app.config import get_settings
 from app.db import TenantContext, session_scope
 from app.demand import sync
+from app.integrations.rates.factory import build_rate_source
 from app.integrations.rates.simulated import SimulatedRateSource
 from app.jobs.routine import hoje_local, rodar_mercado
 from app.knowledge import carga
-from app.market import congresso, events
-from app.models import AppUser, City, CompetitorProperty, CompsetMember, Hotel, RatePlan, Role, RoomType, Tenant
+from app.market import collection, congresso, events, tarifa_propria
+from app.models import AppUser, AuditLog, City, CompetitorProperty, CompsetMember, Hotel, RatePlan, Role, RoomType, Tenant
 
 CONCORRENTES_DEMO = [
     # nome, categoria, nota, lat, lng, café incluso na menor tarifa, reembolsável
@@ -81,6 +85,9 @@ def demo(dias: int = 21, hoje: date | None = None) -> dict:
             s.add(c)
             s.flush()
             s.add(CompsetMember(tenant_id=tenant.id, hotel_id=hotel.id, competitor_id=c.id, principal=i < 2))
+        # tarifa pública do próprio hotel (simulada), coletada junto com o compset
+        tarifa_propria.vincular(s, hotel, f"demo-proprio-{uuid.uuid4().hex[:12]}", inclui_cafe=False,
+                                reembolsavel=False)
         token = novo_token()
         s.add(AppUser(email=f"dono+{tenant.id.hex[:6]}@demo.local", nome="Dono Demo", papel=Role.owner,
                       tenant_id=tenant.id, token_hash=hash_token(token)))
@@ -112,6 +119,47 @@ def coletar_congresso(desde: date | None = None, hoje: date | None = None) -> di
     return {"de": desde.isoformat(), "ate": ate.isoformat(), **total}
 
 
+def _hotel_unico(s, hotel_id: uuid.UUID | None) -> Hotel:  # noqa: ANN001
+    if hotel_id:
+        h = s.get(Hotel, hotel_id)
+        if h is None:
+            raise SystemExit(f"hotel {hotel_id} não encontrado")
+        return h
+    hoteis = s.scalars(select(Hotel)).all()
+    if len(hoteis) != 1:
+        raise SystemExit(f"há {len(hoteis)} hotéis cadastrados: informe --hotel-id")
+    return hoteis[0]
+
+
+def tarifa_publica(hotel_id: uuid.UUID | None = None, buscar: str | None = None, token: str | None = None,
+                   cafe: bool | None = None, reembolsavel: bool | None = None) -> dict:
+    """Procura o hotel no Google Hotels (--buscar, 1 busca) ou liga o hotel ao token (--token)."""
+    with session_scope(TenantContext.system()) as s:
+        h = _hotel_unico(s, hotel_id)
+        if buscar:
+            st = get_settings()
+            cands = collection.resolver_concorrente(s, build_rate_source(st), st, h.city, buscar, hoje_local())
+            return {"hotel": h.nome, "candidatos": cands, "custo_buscas": 1,
+                    "proximo_passo": "rode de novo com --token <property_token do candidato certo>"}
+        if not token:
+            raise SystemExit("informe --buscar NOME ou --token TOKEN")
+        r = tarifa_propria.vincular(s, h, token, inclui_cafe=cafe, reembolsavel=reembolsavel)
+        s.add(AuditLog(tenant_id=h.tenant_id, ator="system:cli", acao="vincular_tarifa_publica", entidade="hotel",
+                       entidade_id=str(h.id), antes={"propriedade_mercado_id": r["anterior"]},
+                       depois={"property_token": token, "propriedade_mercado_id": str(r["id"]),
+                               "menor_tarifa_inclui_cafe": cafe, "menor_tarifa_reembolsavel": reembolsavel}))
+        return {"hotel": h.nome, "propriedade_mercado_id": str(r["id"]), "ja_existia": r["ja_existia"],
+                "aviso": "a tarifa pública entra na próxima coleta diária (+1 busca por dia)"}
+
+
+def _sim_nao(v: str) -> bool:
+    if v.lower() in ("sim", "s", "true", "1"):
+        return True
+    if v.lower() in ("nao", "não", "n", "false", "0"):
+        return False
+    raise argparse.ArgumentTypeError("use sim ou nao")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -126,6 +174,12 @@ def main() -> None:
     q = sub.add_parser("questionario")
     q.add_argument("arquivo")
     q.add_argument("--hotel-id", type=uuid.UUID, default=None)
+    tp = sub.add_parser("tarifa-publica")
+    tp.add_argument("--hotel-id", type=uuid.UUID, default=None)
+    tp.add_argument("--buscar", default=None)
+    tp.add_argument("--token", default=None)
+    tp.add_argument("--cafe", type=_sim_nao, default=None, help="a menor tarifa pública inclui café? sim|nao")
+    tp.add_argument("--reembolsavel", type=_sim_nao, default=None, help="a menor tarifa pública é reembolsável? sim|nao")
     a = ap.parse_args()
     if a.cmd == "migrate":
         migrate()
@@ -143,6 +197,9 @@ def main() -> None:
         with session_scope(TenantContext.system()) as s:
             r = carga.carregar_arquivo(s, a.arquivo, hotel_id=a.hotel_id)
         print(json.dumps(r, ensure_ascii=False, indent=2))
+    elif a.cmd == "tarifa-publica":
+        r = tarifa_publica(a.hotel_id, a.buscar, a.token, a.cafe, a.reembolsavel)
+        print(json.dumps(r, ensure_ascii=False, indent=2, default=str))
 
 
 if __name__ == "__main__":

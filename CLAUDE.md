@@ -45,7 +45,15 @@ Câmara e do Senado (`app/integrations/legislativo/`, `app/market/congresso.py`)
 `agenda_legislativa` e índice semanal (cheio/normal/fraco/esvaziado/recesso) no calendário.
 Limites calibrados com 2025; revisar com o questionário (`esp.cal.recesso` e afins). Testes
 usam respostas reais gravadas em `backend/tests/fixtures/legislativo/` e nunca acessam a
-internet (`RM_CONGRESSO_ENABLED=false` no `conftest.py`). 47 testes passando.
+internet (`RM_CONGRESSO_ENABLED=false` no `conftest.py`).
+
+**Tarifa pública do próprio hotel (depois da agenda do Congresso):** `hotel.propriedade_mercado_id` liga o
+hotel à sua propriedade no Google Hotels; ela entra na coleta diária do compset (motivo `calendar_proprio`,
++1 busca/dia, prioridade de principal, sem confirmação de esgotado) e fica fora da média do próprio compset.
+`app/market/tarifa_propria.py` junta as fontes: CM/CSV (`hotel_rate.fonte`) tem prioridade; sem ela, vale a
+pública. O calendário devolve `minha_tarifa_fonte` e, no detalhe, `fontes_minha_tarifa` (paridade). Ligar:
+`python -m app.cli tarifa-publica --buscar NOME` e depois `--token TOKEN`, ou `PUT /hotels/{id}/public-rate`.
+Pickup e ocupação continuam dependendo de reservas. 55 testes passando.
 
 **Pendências conhecidas:**
 1. **SerpApi validado com respostas reais em 12/12/2026** (parser versão 2): o Price Calendar exige
