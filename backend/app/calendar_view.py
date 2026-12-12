@@ -62,6 +62,7 @@ def mes(s: Session, hotel: Hotel, ano: int, mes_: int, hoje: date) -> dict:
             "tarifa_sugerida": None, "tarifa_aplicada": None,  # etapa 2 (motor de decisão)
             "compset_media_ponderada": c.media_ponderada, "compset_mediana": c.mediana,
             "compset_n": c.n_validos, "compset_indisponivel_pct": c.peso_indisponivel_pct,
+            "compset_alertas": c.alertas,
             "posicao": pos, "diferenca_pct": dif,
             "ocupacao_pct": round(100 * o.quartos_vendidos / o.quartos_disponiveis, 1) if o and o.quartos_disponiveis else None,
             "quartos_vendidos": o.quartos_vendidos if o else None,
@@ -84,10 +85,10 @@ def dia(s: Session, hotel: Hotel, d: date, hoje: date) -> dict:
     return {
         "data": d, "minha_tarifa": minha, "minha_tarifa_base_mercado": base, "posicao": pos, "diferenca_pct": dif,
         "compset_media_ponderada": c.media_ponderada, "compset_mediana": c.mediana,
-        "compset_indisponivel_pct": c.peso_indisponivel_pct,
+        "compset_indisponivel_pct": c.peso_indisponivel_pct, "compset_alertas": c.alertas,
         "concorrentes": sorted([{
             "competitor_id": ln.competitor_id, "nome": ln.nome, "preco_bruto": ln.preco_bruto,
-            "preco_normalizado": ln.preco_norm, "status": ln.status, "excluido": ln.excluido,
+            "preco_normalizado": ln.preco_norm, "status": ln.status, "alerta": ln.alerta,
             "peso_efetivo": round(ln.peso_efetivo, 4), "fatores_peso": ln.fatores, "coleta_dia": ln.coleta_dia,
         } for ln in c.linhas], key=lambda x: (x["preco_normalizado"] is None, x["preco_normalizado"] or 0)),
         "pickup": p.__dict__ if p else None,
