@@ -216,3 +216,18 @@ def test_reprocessar_sem_novas_buscas(cenario):
         assert s.scalar(select(func.count()).select_from(RateObservation)) == n_obs
         assert s.scalar(select(func.count()).select_from(RawFetch)) == n_raw  # nenhuma busca nova
     assert r["respostas"] == n_raw
+
+
+def test_rotina_paga_ignora_concorrentes_demo_e_manda_datas(cenario):
+    with sys_session() as s:
+        c = s.get(CompetitorProperty, cenario["competitors"][0])
+        c.property_token = "demo-abc123"
+    with sys_session() as s:
+        pago = collection.planejar_rotina(s, get_settings(), "serpapi", cenario["city_id"], HOJE)
+        simulado = collection.planejar_rotina(s, get_settings(), "simulated", cenario["city_id"], HOJE)
+    cal = [i for i in pago.itens if i.motivo == "calendar_daily"]
+    assert len(cal) == 4 and all(not i.params["property_token"].startswith("demo-") for i in cal)
+    assert len([i for i in simulado.itens if i.motivo == "calendar_daily"]) == 5
+    p = cal[0].params
+    assert p["start_date"] == HOJE.isoformat()
+    assert p["end_date"] == (HOJE + timedelta(days=get_settings().calendar_dias)).isoformat()

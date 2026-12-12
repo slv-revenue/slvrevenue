@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     hl: str = "pt-br"
     currency: str = "BRL"
     adults: int = 2
+    # Price Calendar: dias à frente cobertos por uma busca (start_date = hoje, end_date = hoje + N)
+    calendar_dias: int = 90
 
     # Eventos via SerpApi: desligado por padrão (minimização de buscas).
     serpapi_events_enabled: bool = False
