@@ -4,11 +4,13 @@
     python -m app.cli bootstrap EMAIL NOME    # cria o primeiro usuário de supervisão e mostra o token
     python -m app.cli demo [--dias 21]        # cria Brasília + hotel demo com dados simulados (sem custo)
     python -m app.cli congresso [--desde 2024-01-01]  # agenda do Congresso (dados abertos, sem custo)
+    python -m app.cli questionario ARQUIVO.json [--hotel-id UUID]  # carga do questionário preenchido
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import uuid
 from datetime import date, timedelta
 
@@ -22,6 +24,7 @@ from app.db import TenantContext, session_scope
 from app.demand import sync
 from app.integrations.rates.simulated import SimulatedRateSource
 from app.jobs.routine import hoje_local, rodar_mercado
+from app.knowledge import carga
 from app.market import congresso, events
 from app.models import AppUser, City, CompetitorProperty, CompsetMember, Hotel, RatePlan, Role, RoomType, Tenant
 
@@ -120,6 +123,9 @@ def main() -> None:
     d.add_argument("--dias", type=int, default=21)
     c = sub.add_parser("congresso")
     c.add_argument("--desde", type=date.fromisoformat, default=None)
+    q = sub.add_parser("questionario")
+    q.add_argument("arquivo")
+    q.add_argument("--hotel-id", type=uuid.UUID, default=None)
     a = ap.parse_args()
     if a.cmd == "migrate":
         migrate()
@@ -133,6 +139,10 @@ def main() -> None:
             print(f"  {k}: {v}")
     elif a.cmd == "congresso":
         print(f"agenda do Congresso: {coletar_congresso(a.desde)}")
+    elif a.cmd == "questionario":
+        with session_scope(TenantContext.system()) as s:
+            r = carga.carregar_arquivo(s, a.arquivo, hotel_id=a.hotel_id)
+        print(json.dumps(r, ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":

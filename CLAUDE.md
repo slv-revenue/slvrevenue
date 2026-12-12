@@ -45,7 +45,7 @@ Câmara e do Senado (`app/integrations/legislativo/`, `app/market/congresso.py`)
 `agenda_legislativa` e índice semanal (cheio/normal/fraco/esvaziado/recesso) no calendário.
 Limites calibrados com 2025; revisar com o questionário (`esp.cal.recesso` e afins). Testes
 usam respostas reais gravadas em `backend/tests/fixtures/legislativo/` e nunca acessam a
-internet (`RM_CONGRESSO_ENABLED=false` no `conftest.py`). 37 testes passando.
+internet (`RM_CONGRESSO_ENABLED=false` no `conftest.py`). 43 testes passando.
 
 **Pendências conhecidas:**
 1. **Parser do SerpApi Price Calendar não validado com resposta real.** A documentação não
@@ -54,7 +54,13 @@ internet (`RM_CONGRESSO_ENABLED=false` no `conftest.py`). 37 testes passando.
    ajustar `app/integrations/rates/serpapi.py`, subir `SerpApiParser.versao` e rodar
    `POST /jobs/reprocess` (refaz o histórico sem novas buscas). Depois, gravar respostas reais
    em `backend/tests/fixtures/serpapi/` e cobrir com teste.
-2. **Questionário ainda sem respostas.** A Parte 1 (especialista) é pré-requisito da etapa 2.
+2. **Questionário preenchido em rascunho (12/12/2026).** Respostas da Parte 1 (Brasília) e da
+   Parte 2 (primeiro hotel) existem num JSON **fora do repositório** (o repositório é público e as
+   respostas são know-how do especialista e dados comerciais do cliente). Carga:
+   `python -m app.cli questionario ARQUIVO.json [--hotel-id UUID]` (idempotente). Cada resposta tem
+   `status`: `confirmada`, `validar` (sugestão de mercado a confirmar) ou `estimado` (suposição sobre
+   o hotel). O motor da etapa 2 deve tratar `validar`/`estimado` como provisórias. Validar uma
+   resposta = gravar de novo com `status: confirmada` (vira nova versão).
 3. **Preços de SerpApi/WhatsApp** vieram de fontes de terceiros; confirmar antes de contratar.
 
 ## Próximo passo: etapa 2

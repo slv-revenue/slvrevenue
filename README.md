@@ -120,7 +120,7 @@ backend/app/
   integrations/legislativo/  agenda da Câmara e do Senado (dados abertos) + parsers
   market/                planejamento/coleta com orçamento, normalização, compset, histórico, eventos
   demand/                sincronização de OTB e pickup
-  knowledge/             questionário (fonte única) e respostas versionadas
+  knowledge/             questionário (fonte única), respostas versionadas e carga por JSON
   jobs/                  fila no Postgres, rotina diária e worker
   api/                   rotas FastAPI (supervisão, hotéis, eventos, questionário)
 backend/migrations/      esquema + papel rm_app + políticas de RLS
