@@ -101,6 +101,8 @@ class City(Base):
     # Fatores padrão de normalização do mercado (questionário esp.comp.normalizacao)
     cafe_valor: Mapped[Decimal] = mapped_column(Numeric(10, 2), default=Decimal("40"))
     nao_reembolsavel_desconto_pct: Mapped[float] = mapped_column(Float, default=12.0)
+    # Site cujo preço vale para o compset (ex.: Booking.com). Vazio = menor preço do Google.
+    canal_compset: Mapped[str | None] = mapped_column(String(80), nullable=True)
     __table_args__ = (UniqueConstraint("nome", "uf"),)
 
 
@@ -180,6 +182,9 @@ class RateSnapshot(Base):
     status_disponibilidade: Mapped[str] = mapped_column(String(20), default="ok")  # ok|ausente|esgotado_confirmado
     excluded_reason: Mapped[str | None] = mapped_column(String(40), nullable=True)
     antecedencia_dias: Mapped[int] = mapped_column(Integer)
+    # de onde veio o preço com city.canal_compset: canal (preço do site) | fator (menor preço × fator
+    # aprendido) | menor_preco (sem dado do site). Vazio = menor preço do calendário (sem canal escolhido).
+    origem_preco: Mapped[str | None] = mapped_column(String(20), nullable=True)
     __table_args__ = (Index("ix_snap_stay_coleta", "stay_date", "coleta_dia"),)
 
 

@@ -26,6 +26,9 @@ aplica dentro dos limites aprovados pelo dono, explica cada decisão e mede o re
 - **Buscas pagas mínimas** (SerpApi): Price Calendar 1×/dia por concorrente (uma busca cobre
   o horizonte inteiro); busca de detalhe **só** para calibrar a normalização (1 concorrente/dia)
   ou confirmar "esgotado". Orçamento mensal rígido (`RM_SEARCH_BUDGET_MONTH`, hoje 1.000).
+  Exceção decidida pelo especialista em 12/12/2026: o compset de Brasília usa o **preço da Booking**
+  (`city.canal_compset`), com busca de detalhe em rodízio (5 datas por concorrente por dia, próximos 14 dias)
+  e fator site/menor preço nas demais datas.
 - **Toda resposta bruta é guardada para sempre** em `raw_fetch` e vira série histórica em
   `rate_snapshot`. Relatórios e respostas do agente devem consultar esse histórico
   (`app/market/history.py`), nunca fazer busca nova para responder pergunta.
@@ -63,7 +66,16 @@ dia, `app/market/escada.py` calcula o preço do canal = (BAR do nível do plano 
 `fator_canal` e grava em `hotel_rate` com `fonte = "escada"` (prioridade sobre a pública, sigla "BAR" no
 calendário). Carga: `python -m app.cli tarifa-escada ARQUIVO.json` (idempotente; JSON **fora do repositório**,
 são dados comerciais). Com `desligar_busca_por_site` o canal do hotel fica vazio e a rotina não faz as buscas
-`canal_proprio`; a busca de calendário do próprio hotel continua. 61 testes passando.
+`canal_proprio`; a busca de calendário do próprio hotel continua.
+
+**Compset com o preço de um site (Booking.com):** `city.canal_compset` (CLI `python -m app.cli canal-compset
+"Booking.com"`, ou `--desligar`). A rotina faz buscas de detalhe `canal_compset` em rodízio
+(`RM_CANAL_COMPSET_DATAS_DIA`=5 datas por concorrente por dia, nos próximos `RM_CANAL_COMPSET_HORIZONTE`=14 dias,
+intercaladas entre concorrentes, só com o que sobra do ritmo diário depois do calendário de todos; ~600/mês com 4
+concorrentes). Na normalização, cada snapshot ganha `origem_preco`: `canal` (preço do site da busca mais recente
+da data, até 4 dias), `fator` (menor preço × mediana site/menor preço do concorrente nos últimos 30 dias, mínimo 3
+pares, limitado a 0,8–1,6) ou `menor_preco` (o Google não lista o site para o concorrente). O próprio hotel fica
+de fora. O detalhe do dia mostra a origem de cada concorrente. 65 testes passando.
 
 **Pendências conhecidas:**
 1. **SerpApi validado com respostas reais em 12/12/2026** (parser versão 2): o Price Calendar exige

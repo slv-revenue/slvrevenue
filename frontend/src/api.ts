@@ -89,6 +89,7 @@ export interface Concorrente {
   preco_normalizado: Num;
   status: string;
   alerta: string | null; // preço fora do padrão; continua na média
+  origem_preco?: "canal" | "fator" | "menor_preco" | null; // com canal do compset escolhido
   peso_efetivo: number;
   coleta_dia: string | null;
 }
@@ -111,6 +112,7 @@ export interface DetalheDia {
   compset_mediana: Num;
   compset_indisponivel_pct: number;
   compset_alertas: number;
+  canal_compset?: string | null; // site cujo preço vale para o compset (vazio = menor preço do Google)
   concorrentes: Concorrente[];
   pickup: { pickup: number | null; padrao: number | null; desvio_pct: number | null; vendidos: number | null;
             disponiveis: number | null; amostras: number } | null;

@@ -17,6 +17,10 @@ Princípios:
    O preço **por site** (Booking.com, site oficial...) só vem da busca de detalhe, 1 busca
    por data: `canal_proprio` busca `RM_CANAL_PROPRIO_DATAS_DIA` datas por dia em rodízio nos
    próximos `RM_CANAL_PROPRIO_HORIZONTE` dias, sempre as que estão há mais tempo sem coleta.
+   O mesmo rodízio vale para os **concorrentes** quando a cidade escolhe um site para o compset
+   (`city.canal_compset`, ex.: Booking.com): `canal_compset` busca `RM_CANAL_COMPSET_DATAS_DIA` datas
+   por concorrente por dia nos próximos `RM_CANAL_COMPSET_HORIZONTE` dias. As demais datas usam o
+   menor preço do calendário ajustado pelo fator site/menor preço aprendido (normalização).
 6. **Nunca repetir busca no mesmo dia:** se já há coleta OK hoje, não busca de novo.
    Falhas são retentadas pela fila; o bruto de toda resposta fica em raw_fetch.
 """
@@ -127,14 +131,18 @@ def _com_proprias(s: Session, city_id: uuid.UUID, comps: list[tuple[CompetitorPr
 
 
 def datas_canal_proprio(s: Session, settings: Settings, competitor_id: uuid.UUID, hoje: date) -> list[date]:
+    return datas_rodizio(s, competitor_id, "canal_proprio", settings.canal_proprio_datas_dia,
+                         settings.canal_proprio_horizonte, hoje)
+
+
+def datas_rodizio(s: Session, competitor_id: uuid.UUID, motivo: str, n: int, h: int, hoje: date) -> list[date]:
     """Datas do rodízio de hoje: as há mais tempo sem busca de detalhe (nunca buscadas primeiro, depois as
     mais próximas). Não repete data já buscada hoje."""
-    n, h = settings.canal_proprio_datas_dia, settings.canal_proprio_horizonte
     if n <= 0 or h <= 0:
         return []
     ultima: dict[date, date] = {}
     for params, coleta in s.execute(select(RawFetch.params, RawFetch.coleta_dia).where(
-            RawFetch.competitor_id == competitor_id, RawFetch.motivo == "canal_proprio",
+            RawFetch.competitor_id == competitor_id, RawFetch.motivo == motivo,
             RawFetch.status.in_(("ok", "empty")), RawFetch.coleta_dia >= hoje - timedelta(days=h))):
         try:
             d = date.fromisoformat(params["check_in_date"])
@@ -177,17 +185,33 @@ def planejar_rotina(s: Session, settings: Settings, provider: str, city_id: uuid
     # hotel) são sempre coletados; o que sobra do ritmo diário vai para as datas por site.
     n_principais = sum(1 for _, _, p, _ in pendentes if p)
     vaga_canal = max(0, int(orc.por_dia_rotina) - n_principais)
-    canal_hoje: list[tuple[CompetitorProperty, date]] = []
+    canal_hoje: list[tuple[str, CompetitorProperty, date]] = []
     # só para hotéis com canal escolhido: canal vazio (ex.: minha tarifa pela escada BAR) = sem busca por site
     com_canal = set(s.scalars(select(Hotel.propriedade_mercado_id).where(
         Hotel.city_id == city_id, Hotel.propriedade_mercado_id.is_not(None),
         Hotel.canal_tarifa_publica.is_not(None), Hotel.canal_tarifa_publica != "")))
     for c, _, _ in comps:
         if c.id in proprias and c.id in com_canal:
-            canal_hoje += [(c, d) for d in datas_canal_proprio(s, settings, c.id, hoje)]
+            canal_hoje += [("canal_proprio", c, d) for d in datas_canal_proprio(s, settings, c.id, hoje)]
     if len(canal_hoje) > vaga_canal:
         plano.orcamento["datas_por_site_cortadas"] = len(canal_hoje) - vaga_canal
         canal_hoje = canal_hoje[:vaga_canal]
+    # preço do site escolhido para o compset (ex.: Booking.com): rodízio por concorrente, intercalado
+    # (1ª data de cada um, depois a 2ª...), principais primeiro; o próprio hotel fica de fora. Só usa o
+    # que sobra do ritmo diário depois do calendário de todos (o fator depende do calendário).
+    city = s.get(City, city_id)
+    if city is not None and city.canal_compset:
+        listas = [[("canal_compset", c, d) for d in datas_rodizio(
+            s, c.id, "canal_compset", settings.canal_compset_datas_dia, settings.canal_compset_horizonte, hoje)]
+            for c, _, _ in comps if c.id not in proprias]
+        compset_hoje = []
+        for i in range(max((len(x) for x in listas), default=0)):
+            compset_hoje += [x[i] for x in listas if i < len(x)]
+        vaga_compset = max(0, int(orc.por_dia_rotina) - len(pendentes) - len(canal_hoje))
+        if len(compset_hoje) > vaga_compset:
+            plano.orcamento["datas_compset_cortadas"] = len(compset_hoje) - vaga_compset
+            compset_hoje = compset_hoje[:vaga_compset]
+        canal_hoje += compset_hoje
 
     capacidade = orc.por_dia_rotina - len(canal_hoje)
     n = len(comps)
@@ -215,13 +239,13 @@ def planejar_rotina(s: Session, settings: Settings, provider: str, city_id: uuid
                                         params_calendario(settings, c.property_token, hoje), prioridade=peso))
             usados += 1
 
-    # --- 1b. preço por site do próprio hotel (busca de detalhe em rodízio)
-    for c, d in canal_hoje:
+    # --- 1b. preço por site (próprio hotel e compset), busca de detalhe em rodízio
+    for motivo, c, d in canal_hoje:
         if usados >= orc.restante:
             plano.adiados.append({"competitor_id": str(c.id), "nome": c.nome, "motivo": "orcamento_esgotado",
                                   "stay_date": d.isoformat()})
             break
-        plano.itens.append(PlanItem("canal_proprio", Engine.DETAIL, c.id, {
+        plano.itens.append(PlanItem(motivo, Engine.DETAIL, c.id, {
             **base, "q": c.nome, "property_token": c.property_token, "adults": settings.adults,
             "check_in_date": d.isoformat(), "check_out_date": (d + timedelta(days=1)).isoformat()},
             stay_date=d))

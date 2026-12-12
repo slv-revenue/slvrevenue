@@ -24,7 +24,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.integrations.rates.base import Engine
-from app.market.normalization import ultima_visao
+from app.market.normalization import canal_igual as _canal_igual
+from app.market.normalization import normalizar_oferta, ultima_visao
 from app.models import City, CompetitorProperty, Hotel, HotelRate, RatePlan, RateObservation, RawFetch, RoomType
 
 ROTULO_PROVEDOR = {
@@ -67,26 +68,6 @@ def tarifas_cm(s: Session, hotel: Hotel, inicio: date, fim: date) -> dict[date, 
 
 
 JANELA_DETALHE = 30  # dias: preço por site mais antigo que isso não vale mais
-
-
-def _canal_igual(escolhido: str | None, canal: str | None) -> bool:
-    if not escolhido or not canal:
-        return False
-    a, b = escolhido.strip().casefold(), canal.strip().casefold()
-    return a == b or b.startswith(a)
-
-
-def normalizar_oferta(preco: Decimal, inclui_cafe: bool | None, reembolsavel: bool | None,
-                      prop: CompetitorProperty, city: City) -> Decimal:
-    """Leva o preço de um site à base do mercado. Sem a informação na oferta, usa o cadastro do hotel."""
-    cafe = inclui_cafe if inclui_cafe is not None else prop.menor_tarifa_inclui_cafe
-    reemb = reembolsavel if reembolsavel is not None else prop.menor_tarifa_reembolsavel
-    p = Decimal(preco)
-    if cafe is False:
-        p += Decimal(city.cafe_valor)
-    if reemb is False:
-        p = p / (Decimal("1") - Decimal(str(city.nao_reembolsavel_desconto_pct)) / 100)
-    return (p * Decimal(str(prop.fator_normalizacao))).quantize(Decimal("0.01"))
 
 
 def precos_por_site(s: Session, hotel: Hotel, inicio: date, fim: date, ate: date) -> dict[date, dict]:

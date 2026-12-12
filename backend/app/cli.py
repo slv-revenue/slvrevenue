@@ -9,6 +9,8 @@
     python -m app.cli tarifa-publica --token TOKEN [--hotel-id UUID] [--cafe sim|nao] [--reembolsavel sim|nao]
                                               # coleta a tarifa pública do próprio hotel com o compset
     python -m app.cli tarifa-escada ARQUIVO.json   # minha tarifa = BAR do plano de carga × fator do canal (sem busca)
+    python -m app.cli canal-compset "Booking.com" [--cidade-id UUID]   # compset usa o preço desse site
+    python -m app.cli canal-compset --desligar [--cidade-id UUID]      # volta ao menor preço do Google
 """
 
 from __future__ import annotations
@@ -132,6 +134,26 @@ def _hotel_unico(s, hotel_id: uuid.UUID | None) -> Hotel:  # noqa: ANN001
     return hoteis[0]
 
 
+def canal_compset(canal: str | None, cidade_id: uuid.UUID | None = None) -> dict:
+    """Escolhe o site cujo preço vale para o compset da cidade (rodízio de buscas de detalhe + fator)."""
+    with session_scope(TenantContext.system()) as s:
+        if cidade_id:
+            city = s.get(City, cidade_id)
+            if city is None:
+                raise SystemExit(f"cidade {cidade_id} não encontrada")
+        else:
+            cidades = s.scalars(select(City)).all()
+            if len(cidades) != 1:
+                raise SystemExit(f"há {len(cidades)} cidades cadastradas: informe --cidade-id")
+            city = cidades[0]
+        antes = city.canal_compset
+        city.canal_compset = canal.strip() if canal else None
+        s.add(AuditLog(tenant_id=None, ator="system:cli", acao="escolher_canal_compset", entidade="city",
+                       entidade_id=str(city.id), antes={"canal_compset": antes},
+                       depois={"canal_compset": city.canal_compset}))
+        return {"cidade": city.nome, "canal_compset": city.canal_compset, "antes": antes}
+
+
 def tarifa_publica(hotel_id: uuid.UUID | None = None, buscar: str | None = None, token: str | None = None,
                    cafe: bool | None = None, reembolsavel: bool | None = None) -> dict:
     """Procura o hotel no Google Hotels (--buscar, 1 busca) ou liga o hotel ao token (--token)."""
@@ -183,6 +205,10 @@ def main() -> None:
     tp.add_argument("--reembolsavel", type=_sim_nao, default=None, help="a menor tarifa pública é reembolsável? sim|nao")
     te = sub.add_parser("tarifa-escada")
     te.add_argument("arquivo")
+    cc = sub.add_parser("canal-compset")
+    cc.add_argument("canal", nargs="?", default=None)
+    cc.add_argument("--desligar", action="store_true")
+    cc.add_argument("--cidade-id", type=uuid.UUID, default=None)
     a = ap.parse_args()
     if a.cmd == "migrate":
         migrate()
@@ -203,6 +229,10 @@ def main() -> None:
     elif a.cmd == "tarifa-publica":
         r = tarifa_publica(a.hotel_id, a.buscar, a.token, a.cafe, a.reembolsavel)
         print(json.dumps(r, ensure_ascii=False, indent=2, default=str))
+    elif a.cmd == "canal-compset":
+        if bool(a.canal) == a.desligar:
+            raise SystemExit("informe o nome do site (ex.: Booking.com) ou --desligar")
+        print(json.dumps(canal_compset(a.canal, a.cidade_id), ensure_ascii=False, indent=2, default=str))
     elif a.cmd == "tarifa-escada":
         from app.market import escada
 

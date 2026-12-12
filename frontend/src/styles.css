@@ -68,6 +68,7 @@ header .link { color: #cfd6e4; }
 .fonte.google_hotels { background: #e8f0fe; color: #1a56c4; }
 .fonte.csv { background: #fff4e0; color: #8a5a00; }
 .fonte.escada { background: #eef0ff; color: #3a3f9a; }
+small.origem { color: #667085; font-size: 10px; }
 .dif { font-size: 12px; font-weight: 600; }
 .dia.mais_caro .dif { color: var(--caro); } .dia.mais_barato .dif { color: var(--barato); } .dia.alinhado .dif { color: var(--alinhado); }
 .sinais { display: flex; flex-wrap: wrap; gap: 3px; margin-top: auto; }

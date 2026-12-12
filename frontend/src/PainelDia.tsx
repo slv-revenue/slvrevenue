@@ -13,6 +13,12 @@ const ALERTA: Record<string, string> = {
   atipico_proprio_nivel: "⚠ fora do nível normal do hotel",
   atipico_compset: "⚠ fora do padrão dos concorrentes",
 };
+// De onde veio o preço do concorrente quando o compset usa um site (ex.: Booking.com).
+const ORIGEM: Record<string, (canal: string) => string> = {
+  canal: (c) => `preço ${c}`,
+  fator: (c) => `estimado (${c} ≈ menor preço × fator)`,
+  menor_preco: (c) => `menor preço do Google (sem ${c})`,
+};
 
 export function PainelDia({ cli, hotelId, data, onFechar, onAlterado }: {
   cli: ReturnType<typeof api>; hotelId: string; data: string; onFechar: () => void; onAlterado?: () => void;
@@ -93,7 +99,8 @@ export function PainelDia({ cli, hotelId, data, onFechar, onAlterado }: {
                 {det.concorrentes.map((c) => (
                   <tr key={c.competitor_id} className={c.status !== "ok" ? "apagado" : c.alerta ? "com-alerta" : ""}>
                     <td>{c.nome}</td>
-                    <td>{brl(c.preco_bruto)}</td>
+                    <td>{brl(c.preco_bruto)}
+                      {c.origem_preco && det.canal_compset && <small className="origem"><br />{ORIGEM[c.origem_preco]?.(det.canal_compset) ?? c.origem_preco}</small>}</td>
                     <td>{brl(c.preco_normalizado)}</td>
                     <td>{c.peso_efetivo ? `${(c.peso_efetivo * 100).toFixed(0)}%` : "—"}</td>
                     <td>{STATUS[c.status] ?? c.status}{c.alerta && <> · <strong>{ALERTA[c.alerta] ?? c.alerta}</strong></>}
@@ -103,6 +110,9 @@ export function PainelDia({ cli, hotelId, data, onFechar, onAlterado }: {
                 ))}
               </tbody>
             </table>
+            {det.canal_compset && <p className="nota">O compset usa o preço de {det.canal_compset}: buscado em poucas
+              datas por dia nos próximos 14 dias; nas demais, o menor preço do Google ajustado pelo fator
+              aprendido de cada concorrente.</p>}
             <p className="nota">Normalizado para: {det.normalizacao.base} (café R$ {det.normalizacao.cafe_valor},
               não reembolsável −{det.normalizacao.nao_reembolsavel_desconto_pct}%).</p>
           </div>

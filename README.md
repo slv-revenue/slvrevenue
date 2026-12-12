@@ -118,6 +118,21 @@ os preços de cada nível), o plano de carga (períodos, dias da semana e nível
 com a sigla **BAR** e tem prioridade sobre a tarifa pública; com `desligar_busca_por_site` a rotina deixa de
 fazer as buscas de preço por site do próprio hotel.
 
+### Compset com o preço de um site (ex.: Booking.com)
+
+O calendário do Google traz só o menor preço de cada data, sem dizer de qual site. Para o compset usar o
+preço de um site específico:
+
+```bash
+python -m app.cli canal-compset "Booking.com"   # --desligar volta ao menor preço do Google
+```
+
+A rotina passa a buscar o detalhe de cada concorrente em `RM_CANAL_COMPSET_DATAS_DIA` datas por dia (padrão
+5), em rodízio nos próximos `RM_CANAL_COMPSET_HORIZONTE` dias (padrão 14), sempre depois do calendário de
+todos. Nas datas sem busca recente, o preço é o menor preço do calendário × o fator (preço do site / menor
+preço) aprendido de cada concorrente. Se o Google não lista o site para um concorrente, fica o menor preço,
+marcado. O detalhe do dia mostra a origem de cada preço.
+
 ## Consumo de buscas (piloto: 5 hotéis, ~25 concorrentes)
 
 | Uso | Regra | Buscas/mês |
@@ -125,6 +140,7 @@ fazer as buscas de preço por site do próprio hotel.
 | Calendário | 1 por concorrente por dia (uma busca cobre o horizonte inteiro) | ~750 |
 | Tarifa pública do próprio hotel | 1 por hotel cliente por dia (se ligada) | ~30 por hotel |
 | Preço por site do próprio hotel (Booking) | 7 datas por dia em rodízio nos próximos 14 dias (zero com a escada BAR) | ~210 por hotel |
+| Preço de um site para o compset (Booking) | 5 datas por concorrente por dia nos próximos 14 dias (se ligado) | ~150 por concorrente |
 | Calibração | 1 concorrente por dia, 2 datas (cada um é recalibrado ~1×/mês) | ~60 |
 | Confirmação de esgotado | só quando um concorrente some do calendário (até ~4/dia) | 30–120 |
 | Eventos (opcional) | 3 consultas semanais | ~13 |
